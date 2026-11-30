@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { apiRequest, isRecord, setAccessToken } from "../lib/api";
-import { useSetAuthUser } from "./auth-session";
+import { authenticate } from "./auth-actions";
+import { authDestination } from "../lib/auth-redirect";
 import { ThemeToggle } from "./theme-toggle";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const register = mode === "register";
   const router = useRouter();
-  const setUser = useSetAuthUser();
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -20,61 +19,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     event.preventDefault();
     if (submitting.current) return;
     const fields = new FormData(event.currentTarget);
-    const name = String(fields.get("name") ?? "").trim();
-    const email = String(fields.get("email") ?? "").trim();
-    const password = String(fields.get("password") ?? "");
     setError("");
-    if (register && !name) {
-      setError("Please enter your name.");
-      return;
-    }
-    if (register && password !== fields.get("confirmPassword")) {
-      setError("Passwords do not match.");
-      return;
-    }
     submitting.current = true;
     setPending(true);
-    let accountCreated = false;
     try {
-      if (register) {
-        await apiRequest("/auth/signup", {
-          method: "POST",
-          body: JSON.stringify({ name, email, password }),
-        });
-        accountCreated = true;
+      const result = await authenticate(fields, register);
+      if (result.error) {
+        setError(result.error);
+        return;
       }
-
-      const result = await apiRequest("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      const data =
-        isRecord(result) && isRecord(result.data) ? result.data : result;
-      const token = isRecord(data)
-        ? (data.accessToken ?? data.access_token ?? data.token)
-        : undefined;
-      const user = isRecord(data) && isRecord(data.user) ? data.user : null;
-
-      setAccessToken(typeof token === "string" ? token : undefined);
-      setUser({
-        id:
-          typeof user?.id === "string" || typeof user?.id === "number"
-            ? String(user.id)
-            : email,
-        name: typeof user?.name === "string" ? user.name : name,
-      });
       const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next === "/diagnostic/results" ? next : "/dashboard");
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Something went wrong. Please try again.";
-      setError(
-        accountCreated
-          ? `Your account was created, but automatic login failed. Please log in. ${message}`
-          : message,
-      );
+      window.location.replace(authDestination(next));
+    } catch {
+      setError("Unable to log in. Please try again.");
     } finally {
       submitting.current = false;
       setPending(false);
@@ -181,15 +138,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           <Link
             href={register ? "/login" : "/register"}
             onClick={(event) => {
-              if (
-                new URLSearchParams(window.location.search).get("next") ===
-                "/diagnostic/results"
-              ) {
-                event.preventDefault();
-                router.push(
-                  `${register ? "/login" : "/register"}?next=/diagnostic/results`,
-                );
-              }
+              event.preventDefault();
+              const next = authDestination(
+                new URLSearchParams(window.location.search).get("next"),
+              );
+              router.push(
+                `${register ? "/login" : "/register"}?${new URLSearchParams({ next })}`,
+              );
             }}
           >
             {register ? "Log in" : "Create an account"}

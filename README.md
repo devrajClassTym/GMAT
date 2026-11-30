@@ -8,18 +8,23 @@ selects `NEXT_PUBLIC_STAGING_API_URL`; set it to `production` to select
 and must be replaced before deployment. These public settings are bundled at
 build time, so rebuild after changing them.
 
-The `/register` and `/login` pages POST to `/auth/signup` and `/auth/login`
-through `lib/api.ts`. Use `apiRequest` for all new API calls so they share the
-configured base URL, error handling, cookies, and bearer credentials.
-The assumed JSON payloads are `{ name, email, password }` for signup and
-`{ email, password }` for login. Confirm these against the backend contract.
-Login accepts a response at the top level or under `data`, with optional `user`
-and `accessToken`, `access_token`, or `token` fields. Credentials are kept in
-memory and cookies are included; the API must allow credentialed CORS from this
-app's origin. Reloading clears the UI session: persistent session restoration
-requires a verified session endpoint, which has not been provided. Registration
-automatically logs in with the submitted credentials and opens the dashboard (or
-returns to diagnostic results). Email verification is not required.
+Login and registration call a Next.js Server Action, which forwards credentials
+to `/auth/login` and `/auth/signup` on the configured backend. Registration
+automatically logs in after signup. Email verification is not required.
+
+The login response must contain `{ token, user }`. Next.js stores the backend
+token directly in an HttpOnly, SameSite=Lax cookie (Secure in production).
+It is a browser-session cookie: it survives page refreshes, and `/user/me`
+determines whether the token is still valid. Tokens never enter client state
+or browser storage.
+
+Dashboard, practice, and exam pages verify login on the server by calling
+`/user/me` with `Authorization: Bearer <token>` before rendering. Missing or
+rejected tokens redirect to login; backend outages fail closed. Login returns
+users to their requested page, including practice section filters. Server-side
+user details also restore the UI session after refresh. `lib/api.ts` is a
+server-only backend helper; future protected API operations must also enforce
+authentication on the backend.
 
 First, run the development server:
 

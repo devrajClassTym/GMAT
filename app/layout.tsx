@@ -1,3 +1,5 @@
+import { Suspense, type ReactNode } from "react";
+import { getAuthUser } from "../lib/auth";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -19,6 +21,12 @@ export const metadata: Metadata = {
     "Find your GMAT starting point with a free 15-question diagnostic. No signup to begin; an account is required to view results.",
 };
 
+async function Session({ children }: { children: ReactNode }) {
+  // Public pages remain usable during an API outage. Private pages check again.
+  const user = await getAuthUser().catch(() => null);
+  return <AuthSessionProvider user={user}>{children}</AuthSessionProvider>;
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -34,7 +42,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full flex flex-col">
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+        <Suspense
+          fallback={
+            <p className="p-6 text-center text-muted" role="status">
+              Loading…
+            </p>
+          }
+        >
+          <Session>{children}</Session>
+        </Suspense>
       </body>
     </html>
   );
