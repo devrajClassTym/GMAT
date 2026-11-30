@@ -1,0 +1,262 @@
+{
+  "profile": {
+    "initials": "AR",
+    "name": "Alex Rivera",
+    "mistakeCount": 7
+  },
+  "focus": {
+    "eyebrow": "YOUR FOCUS RIGHT NOW",
+    "title": "Algebra and equations",
+    "description": "You missed 3 of your last 4 answers in this skill, and said “I didn’t know the concept” twice. Let’s fix this one first.",
+    "action": "Practice this · 20 questions",
+    "href": "/diagnostic/practice?section=Quantitative%20Reasoning",
+    "secondaryAction": "Choose my own",
+    "secondaryHref": "/diagnostic/practice",
+    "nextLabel": "NEXT UP",
+    "nextTitle": "Optimization and worst-case problems",
+    "nextDescription": "4 of 8 correct. Starts after Algebra moves up."
+  },
+  "sections": {
+    "eyebrow": "WHERE YOU STAND",
+    "title": "Your three sections",
+    "description": "Accuracy over your last 20 answers in each section. Not a GMAT score prediction.",
+    "items": [
+      {
+        "name": "Quantitative Reasoning",
+        "status": "Watch",
+        "tone": "watch",
+        "correct": 11,
+        "total": 20,
+        "caption": "55% · last 20 answers",
+        "trend": [
+          3,
+          7,
+          4,
+          6,
+          6
+        ],
+        "note": ""
+      },
+      {
+        "name": "Verbal Reasoning",
+        "status": "Solid",
+        "tone": "solid",
+        "correct": 16,
+        "total": 20,
+        "caption": "80% · last 20 answers",
+        "trend": [
+          3,
+          3,
+          5,
+          6,
+          8
+        ],
+        "note": ""
+      },
+      {
+        "name": "Data Insights",
+        "status": "Not enough yet",
+        "tone": "muted",
+        "correct": 3,
+        "total": 4,
+        "caption": "Percent shows after 10 answers",
+        "trend": [],
+        "note": "Answer 6 more to see your level."
+      }
+    ]
+  },
+  "skillMap": {
+    "eyebrow": "SKILL MAP",
+    "title": "What is holding you back",
+    "description": "Based on your last 10 answers in each skill. Practice starts 20 questions weighted toward that skill.",
+    "note": "Watch with only 2 to 4 answers never becomes Solid until you have 5 or more.",
+    "groups": [
+      {
+        "label": "QUANTITATIVE",
+        "skills": [
+          {
+            "name": "Algebra and equations",
+            "status": "Focus area",
+            "tone": "focus",
+            "correct": 3,
+            "total": 10,
+            "trend": "Flat",
+            "href": "/diagnostic/practice?section=Quantitative%20Reasoning"
+          },
+          {
+            "name": "Optimization and worst-case",
+            "status": "Focus area",
+            "tone": "focus",
+            "correct": 4,
+            "total": 8,
+            "trend": "Down",
+            "href": "/diagnostic/practice?section=Quantitative%20Reasoning"
+          },
+          {
+            "name": "Ratios and percents",
+            "status": "Watch",
+            "tone": "watch",
+            "correct": 7,
+            "total": 10,
+            "trend": "Up",
+            "href": "/diagnostic/practice?section=Quantitative%20Reasoning"
+          },
+          {
+            "name": "Number properties",
+            "status": "Solid",
+            "tone": "solid",
+            "correct": 8,
+            "total": 10,
+            "trend": "Up",
+            "href": "/diagnostic/practice?section=Quantitative%20Reasoning"
+          }
+        ]
+      },
+      {
+        "label": "VERBAL",
+        "skills": [
+          {
+            "name": "Critical Reasoning: assumptions",
+            "status": "Watch",
+            "tone": "watch",
+            "correct": 2,
+            "total": 3,
+            "trend": "–",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          },
+          {
+            "name": "Critical Reasoning: weighing evidence",
+            "status": "Watch",
+            "tone": "watch",
+            "correct": 3,
+            "total": 5,
+            "trend": "Flat",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          },
+          {
+            "name": "Critical Reasoning: plans",
+            "status": "Watch",
+            "tone": "watch",
+            "correct": 4,
+            "total": 4,
+            "trend": "–",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          },
+          {
+            "name": "Reading: structure and purpose",
+            "status": "Not enough data",
+            "tone": "muted",
+            "correct": 1,
+            "total": 1,
+            "trend": "–",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          },
+          {
+            "name": "Reading: finding details",
+            "status": "Solid",
+            "tone": "solid",
+            "correct": 5,
+            "total": 6,
+            "trend": "Up",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          },
+          {
+            "name": "Reading: inferences",
+            "status": "Watch",
+            "tone": "watch",
+            "correct": 6,
+            "total": 8,
+            "trend": "Flat",
+            "href": "/diagnostic/practice?section=Verbal%20Reasoning"
+          }
+        ]
+      }
+    ]
+  },
+  "whyYouMiss": {
+    "eyebrow": "WHY YOU MISS",
+    "title": "Your own reasons for your last 24 wrong answers",
+    "reasons": [
+      {
+        "label": "Misread",
+        "count": 9,
+        "tone": "focus"
+      },
+      {
+        "label": "Didn’t know the concept",
+        "count": 6,
+        "tone": "blue"
+      },
+      {
+        "label": "Calculation or step mistake",
+        "count": 4,
+        "tone": "blue"
+      },
+      {
+        "label": "Rushed or out of time",
+        "count": 2,
+        "tone": "blue"
+      },
+      {
+        "label": "Guessed",
+        "count": 1,
+        "tone": "blue"
+      },
+      {
+        "label": "No reason given",
+        "count": 2,
+        "tone": "muted"
+      }
+    ],
+    "insightTitle": "Most common: Misread (9 of 24)",
+    "insight": "Try underlining what is being asked before you read the answer options, and re-read the question before you submit.",
+    "action": "See patterns in the Mistake Log →"
+  },
+  "review": {
+    "eyebrow": "RECENT SESSIONS",
+    "title": "Review what happened",
+    "sessions": [
+      {
+        "id": "sample-0",
+        "date": "Nov 28, 2026",
+        "section": "Quantitative · Practice",
+        "score": "13/20",
+        "skill": "Algebra and equations",
+        "reason": "Didn’t know the concept"
+      },
+      {
+        "id": "sample-1",
+        "date": "Nov 26, 2026",
+        "section": "Verbal · Practice",
+        "score": "16/20",
+        "skill": "Critical Reasoning: assumptions",
+        "reason": "Misread"
+      },
+      {
+        "id": "sample-2",
+        "date": "Nov 22, 2026",
+        "section": "All sections · Exam",
+        "score": "9/15",
+        "skill": "Mixed",
+        "reason": "Rushed or out of time"
+      },
+      {
+        "id": "sample-3",
+        "date": "Nov 19, 2026",
+        "section": "Quantitative · Practice",
+        "score": "10/20",
+        "skill": "Ratios and percents",
+        "reason": "Calculation or step mistake"
+      },
+      {
+        "id": "sample-4",
+        "date": "Nov 17, 2026",
+        "section": "Diagnostic",
+        "score": "8/15",
+        "skill": "All skills",
+        "reason": "Misread"
+      }
+    ]
+  },
+  "footer": "Sample data. Skills use each skill’s last 10 answers, sections use the last 20. Accuracy is not a GMAT score prediction."
+}

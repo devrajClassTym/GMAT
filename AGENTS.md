@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Styling convention
+
+Use Tailwind CSS utility classes for all UI styling throughout this project. Do not create CSS modules or component-specific stylesheets. Keep responsive, hover, focus, and state styles in Tailwind classes. Global CSS is only for Tailwind imports and shared theme configuration; inline styles are reserved for values computed from runtime data (for example, chart widths).
