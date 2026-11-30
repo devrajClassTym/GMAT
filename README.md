@@ -2,29 +2,22 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-Copy `.env.example` to `.env` for API configuration. `NEXT_PUBLIC_API_ENV=staging`
-selects `NEXT_PUBLIC_STAGING_API_URL`; set it to `production` to select
-`NEXT_PUBLIC_PRODUCTION_API_URL`. The supplied production URL is a placeholder
-and must be replaced before deployment. These public settings are bundled at
-build time, so rebuild after changing them.
+Copy `.env.example` to `.env`. Set `NEXT_PUBLIC_API_URL` to your backend URL
+(without a trailing slash). Comment out staging and uncomment production to
+switch environments. Replace the production placeholder before using it.
+Restart the dev server after changing `.env`; rebuild production deployments.
 
-Login and registration call a Next.js Server Action, which forwards credentials
-to `/auth/login` and `/auth/signup` on the configured backend. Registration
-automatically logs in after signup. Email verification is not required.
+Login and signup call `/auth/login` and `/auth/signup` directly from the browser.
+Registration automatically logs in after signup. The login response must include
+`token`. The token is stored in localStorage and sent as a Bearer token to
+`/user/me` to restore the session after a refresh. These requests are visible in
+the browser Network tab. The backend must allow the frontend origin, Content-Type,
+and Authorization headers through CORS.
 
-The login response must contain `{ token, user }`. Next.js stores the backend
-token directly in an HttpOnly, SameSite=Lax cookie (Secure in production).
-It is a browser-session cookie: it survives page refreshes, and `/user/me`
-determines whether the token is still valid. Tokens never enter client state
-or browser storage.
-
-Dashboard, practice, and exam pages verify login on the server by calling
-`/user/me` with `Authorization: Bearer <token>` before rendering. Missing or
-rejected tokens redirect to login; backend outages fail closed. Login returns
-users to their requested page, including practice section filters. Server-side
-user details also restore the UI session after refresh. `lib/api.ts` is a
-server-only backend helper; future protected API operations must also enforce
-authentication on the backend.
+Protected pages wait for the client session check before displaying their UI.
+The backend must enforce authentication on every protected API endpoint.
+Tokens in localStorage are accessible to JavaScript; they are no longer stored
+in an HttpOnly cookie.
 
 First, run the development server:
 

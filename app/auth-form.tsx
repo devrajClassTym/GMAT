@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { authenticate } from "./auth-actions";
+import { AUTH_TOKEN } from "../lib/auth";
 import { authDestination } from "../lib/auth-redirect";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -19,19 +19,42 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     event.preventDefault();
     if (submitting.current) return;
     const fields = new FormData(event.currentTarget);
+    const name = String(fields.get("name") ?? "").trim();
+    const email = String(fields.get("email") ?? "").trim();
+    const password = String(fields.get("password") ?? "");
+    if (register && password !== fields.get("confirmPassword")) {
+      setError("Passwords do not match.");
+      return;
+    }
     setError("");
     submitting.current = true;
     setPending(true);
+    let accountCreated = false;
     try {
-      const result = await authenticate(fields, register);
-      if (result.error) {
-        setError(result.error);
-        return;
+      for (const endpoint of register ? ["signup", "login"] : ["login"]) {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(endpoint === "signup" ? { name, email, password } : { email, password }),
+        });
+        const result = await response.json();
+        if (!response.ok || result.success === false) {
+          throw new Error(result.message || "Unable to log in. Please try again.");
+        }
+        if (endpoint === "signup") {
+          accountCreated = true;
+        } else {
+          if (typeof result.token !== "string" || !result.token) {
+            throw new Error("Login did not return a token. Please try again.");
+          }
+          localStorage.setItem(AUTH_TOKEN, result.token);
+        }
       }
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.replace(authDestination(next));
-    } catch {
-      setError("Unable to log in. Please try again.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to log in. Please try again.";
+      setError(accountCreated ? `Account created. Please try logging in. ${message}` : message);
     } finally {
       submitting.current = false;
       setPending(false);
