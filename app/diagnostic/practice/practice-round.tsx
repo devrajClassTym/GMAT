@@ -10,6 +10,9 @@ import { saveSession } from "../../dashboard/session-storage";
 import { guardExamExit } from "../../exam/exit-guard";
 import { advanceClock, submitResponse, type Round } from "./practice-engine";
 
+import { AiMentor } from "./ai-mentor";
+import { useMentorChats } from "./use-mentor-chats";
+
 const keys: Record<string, string> = answerKey;
 
 export function PracticeRound({
@@ -26,7 +29,15 @@ export function PracticeRound({
   const [round, setRound] = useState(initial);
   const live = useRef(initial);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [mentor, setMentor] = useState(false);
+  const { chats, emptyChat, updateChat, send: sendMentorMessage } = useMentorChats();
+  const mentorQuestionId = round.items[round.index].id;
+  const mentorChat = chats[mentorQuestionId] ?? emptyChat;
+  const mentor = mentorChat.open;
+  const mentorButton = useRef<HTMLButtonElement>(null);
+  const closeMentor = useCallback(() => {
+    updateChat(mentorQuestionId, (chat) => ({ ...chat, open: false }));
+    mentorButton.current?.focus();
+  }, [mentorQuestionId, updateChat]);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -59,8 +70,6 @@ export function PracticeRound({
         });
         setStorageUnavailable(!historySaved);
       }
-      if (next.index !== live.current.index || next.completedAt !== null)
-        setMentor(false);
       live.current = next;
       setRound(next);
     },
@@ -313,7 +322,7 @@ export function PracticeRound({
 
   return (
     <div className="min-h-svh text-foreground bg-background [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50 [&_a:focus-visible]:outline-3 [&_a:focus-visible]:outline-focus [&_a:focus-visible]:outline-offset-4 [&_button:focus-visible]:outline-3 [&_button:focus-visible]:outline-focus [&_button:focus-visible]:outline-offset-4 [&_input:focus-visible]:outline-3 [&_input:focus-visible]:outline-focus [&_input:focus-visible]:outline-offset-4 [&&]:flex [&&]:flex-col [&&]:min-h-dvh [&&]:p-6 max-[600px]:[&&]:p-3">
-      <main className="w-full max-w-310 m-auto">
+      <main className={`w-full max-w-310 m-auto ${mentor && !isExam ? "min-[1200px]:pr-130" : ""}`}>
         {storageUnavailable && (
           <p
             className="border border-line bg-surface text-muted py-3 px-4 text-[12px] rounded-[7px]"
@@ -509,14 +518,22 @@ export function PracticeRound({
                 </button>
               </div>
               {!isExam && (
-                <div className="flex items-center gap-3 mb-6 [&_span]:text-[11px] [&_span]:text-muted">
+                <div className="mb-6 flex flex-wrap items-center gap-3">
                   <button
-                    className="inline-flex items-center justify-center gap-3 border border-line text-foreground bg-surface py-[11px] px-3.5 text-[11px]! rounded-[6px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed [&_svg]:w-[15px] [&_svg]:h-[15px] max-[600px]:py-2.5 max-[600px]:px-3 max-[600px]:gap-1.5"
-                    onClick={() => setMentor(true)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-xs font-semibold text-accent transition-colors hover:border-accent/40 hover:bg-accent/10 aria-expanded:bg-accent/10 motion-reduce:transition-none"
+                    ref={mentorButton}
+                    type="button"
+                    aria-expanded={mentor}
+                    aria-controls="ai-mentor-panel"
+                    onClick={() => updateChat(question.id, (chat) => ({ ...chat, open: !chat.open }))}
                   >
-                    ✦ AI Mentor
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-4 shrink-0" aria-hidden="true">
+                      <path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z" />
+                      <path d="M20 2v4M18 4h4" />
+                    </svg>
+                    AI mentor
                   </button>
-                  <span>Help when you choose it.</span>
+                  <span className="text-[11px] text-muted">{mentorChat.messages.length > 1 ? "Your conversation is saved for this question." : "Stuck? Let’s work through it together."}</span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-3.5 pt-[21px] border-t border-t-line [&_>_span]:text-[10px] [&_>_span]:text-muted max-[600px]:gap-2 max-[600px]:[&_>_span]:text-[9px]">
@@ -595,30 +612,18 @@ export function PracticeRound({
           </div>
         </DiagnosticModal>
       )}
-      {!isExam && mentor && !confirmEnd && (
-        <DiagnosticModal
-          titleId="mentor-title"
-          onClose={() => setMentor(false)}
-        >
-          <h2 id="mentor-title">AI Mentor</h2>
-          <p>
-            AI guidance isn’t connected yet. For this{" "}
-            {question.topic.toLowerCase()} question, start by identifying what
-            is given and what you need to find, then evaluate each option.
-          </p>
-          <p>
-            This is a general study tip, not an AI-generated response. Your
-            timer keeps running.
-          </p>
-          <div className="flex justify-end gap-3 mt-6.5">
-            <button
-              className="inline-flex items-center justify-center gap-[13px] bg-accent text-button-text border border-transparent py-3 px-[17px] rounded-[7px] text-[12px]! font-[550]! no-underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 [&_svg]:shrink-0"
-              onClick={() => setMentor(false)}
-            >
-              Back to question
-            </button>
-          </div>
-        </DiagnosticModal>
+      {!isExam && (
+        <AiMentor
+          key={question.id}
+          open={mentor && !confirmEnd}
+          topic={question.topic}
+          question={question.prompt}
+          timed={round.settings.timing !== "untimed"}
+          onClose={closeMentor}
+          chat={mentorChat}
+          onDraftChange={(draft) => updateChat(question.id, (chat) => ({ ...chat, draft }))}
+          onSend={(message) => sendMentorMessage(question.id, question.topic, message)}
+        />
       )}
     </div>
   );

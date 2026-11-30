@@ -15,6 +15,6 @@ export function RequireAuth({ children, next }: { children: ReactNode; next: str
   }, [user, loading, error, next, router]);
 
   if (error) return <p className="p-6 text-center" role="alert">{error}</p>;
-  if (loading || !user) return <p role="status">Checking login…</p>;
+  if (loading || !user) return <p role="status">...</p>;
   return children;
 }

@@ -1,0 +1,10 @@
+{
+  "greeting": "Hi! Let’s work through this question together. Ask me for a hint, or tell me which step feels confusing.",
+  "prompt": "Explain how to solve this",
+  "explanation": "Here’s a starting approach for this {topic} question:\n\n1. Identify exactly what the question asks you to find.\n2. List the information given and any conditions you need to keep.\n3. Work through one step at a time, then check your reasoning against the answer choices.\n\nWhich step would you like to explore?",
+  "replies": [
+    "Let’s break it down. What have you tried so far? Share your first step, and we can work through the reasoning together.",
+    "A useful check is to separate what the question tells you from what you’re assuming. Which detail or answer choice feels uncertain?",
+    "Try explaining your next step in one sentence. Then check whether it uses the information in the question and moves you toward what is being asked."
+  ]
+}

@@ -20,7 +20,7 @@ async function PrivatePractice({
 
 export default function PracticePage(props: PageProps<"/diagnostic/practice">) {
   return (
-    <Suspense fallback={<p role="status">Preparing practice…</p>}>
+    <Suspense fallback={<p role="status">...</p>}>
       <PrivatePractice {...props} />
     </Suspense>
   );

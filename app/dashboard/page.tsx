@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Dashboard | GMAT Prep" };
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<p role="status">Checking login…</p>}>
+    <Suspense fallback={<p role="status"> ...</p>}>
       <RequireAuth next="/dashboard">
         <Dashboard />
       </RequireAuth>
