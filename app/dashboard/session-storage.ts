@@ -9,7 +9,7 @@ export type SessionRecord = {
   timing?: "untimed" | "round" | "question";
   timeLimitSeconds?: number;
   topics?: string[];
-  responses?: { questionId: string; submitted: string | null; responseTimeMs: number; status: "open" | "submitted" | "timeout" }[];
+  responses?: { mistakeReasons?: string[]; questionId: string; submitted: string | null; responseTimeMs: number; status: "open" | "submitted" | "timeout" }[];
 };
 
 const STORAGE_KEY = "gmat-session-history-v1";

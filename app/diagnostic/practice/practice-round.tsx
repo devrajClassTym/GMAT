@@ -8,8 +8,9 @@ import { DiagnosticIcon } from "../ui";
 import { DiagnosticModal } from "../modal";
 import { saveSession } from "../../dashboard/session-storage";
 import { guardExamExit } from "../../exam/exit-guard";
-import { advanceClock, submitResponse, type Round } from "./practice-engine";
+import { advanceClock, continuePractice, submitResponse, type Round } from "./practice-engine";
 
+import { AnswerFeedback } from "./answer-feedback";
 import { AiMentor } from "./ai-mentor";
 import { useMentorChats } from "./use-mentor-chats";
 
@@ -499,6 +500,7 @@ export function PracticeRound({
                   </label>
                 ))}
               </fieldset>
+              {(isExam || !locked) && (
               <div className="flex items-center justify-between gap-4.5 mt-6 mx-0 mb-7 [&_>_p]:flex [&_>_p]:gap-[7px] [&_>_p]:items-center [&_>_p]:text-[10px] [&_>_p]:text-muted [&_>_p]:m-0 [&_svg]:shrink-0 [&_svg]:w-3.5 [&_svg]:h-3.5 max-[900px]:items-start max-[900px]:flex-col">
                 <p role="status">
                   <DiagnosticIcon name={locked ? "lock" : "check"} />
@@ -510,13 +512,27 @@ export function PracticeRound({
                   className="inline-flex items-center justify-center gap-[13px] bg-accent text-button-text border border-transparent py-3 px-[17px] rounded-[7px] text-[12px]! font-[550]! no-underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 [&_svg]:shrink-0"
                   disabled={locked || !response.selected}
                   onClick={() =>
-                    update(submitResponse(live.current, Date.now()))
+                    update(submitResponse(live.current, Date.now(), isExam))
                   }
                 >
                   {locked ? "Submitted" : "Submit answer"}
                   <DiagnosticIcon name="check" />
                 </button>
               </div>
+              )}
+              {!isExam && response.status === "submitted" && (
+                <AnswerFeedback
+                  key={question.id}
+                  correct={response.submitted === keys[question.id]}
+                  answer={`${keys[question.id]}. ${question.options.find((option) => option.id === keys[question.id])?.text ?? ""}`}
+                  selectedReasons={response.mistakeReasons ?? []}
+                  lastQuestion={round.index === round.items.length - 1 && round.responses.every((item) => item.status !== "open")}
+                  onContinue={(reasons) => {
+                    if (live.current.index !== round.index) return;
+                    update(continuePractice(live.current, Date.now(), reasons));
+                  }}
+                />
+              )}
               {!isExam && (
                 <div className="mb-6 flex flex-wrap items-center gap-3">
                   <button
@@ -602,7 +618,7 @@ export function PracticeRound({
                 const next = advanceClock(live.current, now);
                 update(
                   next.completedAt === null
-                    ? { ...next, completedAt: now, reason: "stopped" }
+                    ? { ...next, completedAt: now, reason: next.responses.every((item) => item.status !== "open") ? "finished" : "stopped" }
                     : next,
                 );
               }}

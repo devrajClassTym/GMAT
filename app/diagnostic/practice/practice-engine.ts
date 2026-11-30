@@ -3,7 +3,7 @@ import bank from "./data/question-bank.json";
 
 export type Timing = "untimed" | "round" | "question";
 export type Settings = { topics: string[]; length: number | "unlimited"; timing: Timing; seconds: number };
-export type Response = { questionId: string; selected: string | null; submitted: string | null; responseTimeMs: number; status: "open" | "submitted" | "timeout" };
+export type Response = { mistakeReasons?: string[]; questionId: string; selected: string | null; submitted: string | null; responseTimeMs: number; status: "open" | "submitted" | "timeout" };
 export type Round = { id: string; items: Question[]; settings: Settings; responses: Response[]; index: number; startedAt: number; checkpointAt: number; completedAt: number | null; reason: "finished" | "stopped" | "timeout" | null };
 export const approvedQuestions = questions.filter(question => bank.questions.some(entry => entry.questionId === question.id && entry.status === "approved"));
 export const topicKey = (question: Question) => `${question.section}::${question.topic}`;
@@ -39,13 +39,27 @@ export function advanceClock(round: Round, now: number): Round {
   return updated;
 }
 
-export function submitResponse(round: Round, now: number): Round {
+export function submitResponse(round: Round, now: number, finishAutomatically = true): Round {
   const updated = advanceClock(round, now);
   if (updated.completedAt !== null || updated.index !== round.index) return updated;
   const current = updated.responses[updated.index];
   if (current.status !== "open" || current.selected === null) return updated;
   const responses = updated.responses.map((response, index) => index === updated.index
     ? { ...response, submitted: response.selected, status: "submitted" as const } : response);
-  const complete = responses.every(response => response.status !== "open");
+  const complete = finishAutomatically && responses.every(response => response.status !== "open");
   return { ...updated, responses, completedAt: complete ? now : null, reason: complete ? "finished" : null };
+}
+
+export function continuePractice(round: Round, now: number, mistakeReasons?: string[]): Round {
+  const next = advanceClock(round, now);
+  if (next.completedAt !== null || next.index !== round.index || next.responses[next.index].status !== "submitted") return next;
+  const responses = next.responses.map((response, index) =>
+    index === next.index && mistakeReasons !== undefined ? { ...response, mistakeReasons } : response,
+  );
+  const nextIndex = next.index + 1 < next.items.length
+    ? next.index + 1
+    : responses.findIndex((response) => response.status === "open");
+  return nextIndex === -1
+    ? { ...next, responses, completedAt: now, reason: "finished" }
+    : { ...next, responses, index: nextIndex };
 }

@@ -1,0 +1,8 @@
+[
+  { "id": "concept", "label": "I didn’t know the concept" },
+  { "id": "approach", "label": "I knew the concept but didn’t know how to approach it" },
+  { "id": "calculation", "label": "I made a calculation or a step mistake" },
+  { "id": "misread", "label": "I misread the question" },
+  { "id": "rushed", "label": "I rushed or ran out of time" },
+  { "id": "guessed", "label": "I guessed" }
+]
