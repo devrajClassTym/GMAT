@@ -16,7 +16,7 @@ export function Dashboard() {
             <Link href="/dashboard" aria-current="page">Dashboard</Link>
             <Link href="/diagnostic/practice">Practice</Link>
             <Link href="/exam">Exam</Link>
-            <a href="#mistake-patterns">Mistake Log <span className="bg-[#d51d4c] text-white rounded-[20px] px-[7px] py-px ml-1 text-xs">{data.profile.mistakeCount}</span></a>
+            <Link href="/mistake-log">Mistake Log <span className="bg-[#d51d4c] text-white rounded-[20px] px-[7px] py-px ml-1 text-xs">{data.profile.mistakeCount}</span></Link>
           </nav>
           <span className="ml-auto size-10.5 rounded-full grid place-items-center bg-[#1e335f] text-white font-bold shrink-0" aria-label={data.profile.name}>{data.profile.initials}</span>
         </div>

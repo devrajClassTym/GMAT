@@ -7,6 +7,7 @@ const links = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/diagnostic/practice", label: "Practice" },
   { href: "/exam", label: "Exam" },
+  { href: "/mistake-log", label: "Mistake Log" },
 ];
 
 export function NavLinks() {
