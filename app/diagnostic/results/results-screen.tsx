@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthUser } from "../../auth-session";
-import { type Attempt } from "../attempt";
-import { readAttempt } from "../attempt-storage";
+import { api, ApiError } from "../../../lib/api";
+import type { ServerSession, SessionItem } from "../attempt";
+import { readSessionId, saveSessionId } from "../attempt-storage";
 import { DiagnosticHeader, DiagnosticIcon } from "../ui";
 import { DiagnosticModal } from "../modal";
 import { LockedResultsBackdrop } from "./locked-backdrop";
@@ -16,25 +17,39 @@ const UnlockedResults = lazy(() => import("./unlocked-results"));
 export function ResultsScreen() {
   const user = useAuthUser();
   const router = useRouter();
-  const [skipLogin, setSkipLogin] = useState(false);
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const previewSaved = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return sessionStorage.getItem("gmat-results-preview") === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const [skipChosen, setSkipLogin] = useState(false);
+  const skipLogin = skipChosen || previewSaved;
+  const [attempt, setAttempt] = useState<(ServerSession & { questions: SessionItem[] }) | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   useEffect(() => {
-    try {
-      setSkipLogin(sessionStorage.getItem("gmat-results-preview") === "1");
-    } catch {
-      /* Preview still works for this render without storage. */
-    }
-    const saved = readAttempt();
-    if (!saved) {
+    const id = readSessionId();
+    if (!id) {
       router.replace("/diagnostic");
       return;
     }
-    if (saved.completedAt === null) {
-      router.replace("/diagnostic/test");
-      return;
-    }
-    setAttempt(saved);
+    api<ServerSession & { questions: SessionItem[] }>(`/sessions/${id}`)
+      .then((saved) => {
+        if (saved.status === "active") router.replace("/diagnostic/test");
+        else setAttempt(saved);
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 404) {
+          saveSessionId(null);
+          router.replace("/diagnostic");
+        } else setLoadError(error instanceof Error ? error.message : "Could not load your results.");
+      });
   }, [router]);
 
   if (!attempt)
@@ -45,7 +60,7 @@ export function ResultsScreen() {
           className="text-center text-muted py-25 px-6 text-[14px]"
           role="status"
         >
-          Preparing your results…
+          {loadError || "Preparing your results…"}
         </main>
       </div>
     );
@@ -61,7 +76,7 @@ export function ResultsScreen() {
           </div>
         }
       >
-        <UnlockedResults attempt={attempt} name={user?.name ?? ""} />
+        <UnlockedResults session={attempt} name={user?.name ?? ""} />
       </Suspense>
     );
 
@@ -77,7 +92,7 @@ export function ResultsScreen() {
           <DiagnosticIcon name="lock" />
         </span>
         <span className="block text-[8px] text-accent tracking-[1.4px] mt-[19px] font-semibold">
-          {attempt.endReason === "timeout"
+          {attempt.deadline_at && attempt.completed_at && Date.parse(attempt.completed_at) >= Date.parse(attempt.deadline_at)
             ? "TIME’S UP · DIAGNOSTIC SAVED"
             : "DIAGNOSTIC COMPLETE"}
         </span>

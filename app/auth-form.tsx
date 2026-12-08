@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { AUTH_TOKEN } from "../lib/auth";
+import { api } from "../lib/api";
 import { authDestination } from "../lib/auth-redirect";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -29,32 +29,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setError("");
     submitting.current = true;
     setPending(true);
-    let accountCreated = false;
     try {
-      for (const endpoint of register ? ["signup", "login"] : ["login"]) {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/${endpoint}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(endpoint === "signup" ? { name, email, password } : { email, password }),
-        });
-        const result = await response.json();
-        if (!response.ok || result.success === false) {
-          throw new Error(result.message || "Unable to log in. Please try again.");
-        }
-        if (endpoint === "signup") {
-          accountCreated = true;
-        } else {
-          if (typeof result.token !== "string" || !result.token) {
-            throw new Error("Login did not return a token. Please try again.");
-          }
-          localStorage.setItem(AUTH_TOKEN, result.token);
-        }
-      }
+      // The server answers with a secure sign-in cookie; no token is kept in the page.
+      await api(`/auth/${register ? "signup" : "login"}`, {
+        body: register ? { name, email, password } : { email, password },
+      });
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.replace(authDestination(next));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to log in. Please try again.";
-      setError(accountCreated ? `Account created. Please try logging in. ${message}` : message);
+      setError(message);
     } finally {
       submitting.current = false;
       setPending(false);

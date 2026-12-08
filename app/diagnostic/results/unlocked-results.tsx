@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { questions, formatTime, type Attempt } from "../attempt";
+import { formatTime, DIAGNOSTIC_MINUTES, type ServerSession, type SessionItem } from "../attempt";
 import { DiagnosticHeader, DiagnosticIcon } from "../ui";
 import { summarize } from "./summary";
 
 export default function UnlockedResults({
-  attempt,
+  session,
   name,
 }: {
-  attempt: Attempt;
+  session: ServerSession & { questions: SessionItem[] };
   name: string;
 }) {
-  const summary = summarize(attempt);
+  const summary = summarize(session);
   return (
     <div className="min-h-svh text-foreground bg-background [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-50 [&_a:focus-visible]:outline-3 [&_a:focus-visible]:outline-focus [&_a:focus-visible]:outline-offset-4 [&_button:focus-visible]:outline-3 [&_button:focus-visible]:outline-focus [&_button:focus-visible]:outline-offset-4 [&_input:focus-visible]:outline-3 [&_input:focus-visible]:outline-focus [&_input:focus-visible]:outline-offset-4">
       <DiagnosticHeader label="YOUR DIAGNOSTIC RESULTS" />
@@ -27,7 +27,7 @@ export default function UnlockedResults({
         </h1>
         <p>
           A first look at your answers, with room to learn more. These{" "}
-          {questions.length} questions are an initial screening, not a complete
+          {session.questions.length} questions are an initial screening, not a complete
           skill diagnosis.
         </p>
         <div className="grid grid-cols-3 gap-4.5 mt-[35px] [&_>_div]:bg-surface [&_>_div]:border [&_>_div]:border-line [&_>_div]:rounded-[12px] [&_>_div]:p-[25px] [&_span]:block [&_span]:text-[11px] [&_span]:text-muted [&_strong]:block [&_strong]:mt-4.5 [&_strong]:mx-0 [&_strong]:mb-3 [&_strong]:text-[42px] [&_strong]:tabular-nums [&_strong]:tracking-[-2px] [&_strong]:font-[550] [&_span:last-child]:text-[10px] max-[650px]:gap-2.5 max-[650px]:[&_>_div]:py-[17px] max-[650px]:[&_>_div]:px-3 max-[650px]:[&_strong]:text-[28px] max-[650px]:[&_strong]:tracking-[-1px] max-[650px]:[&_span]:text-[10px] max-[650px]:[&_span:last-child]:text-[8px]">
@@ -52,7 +52,7 @@ export default function UnlockedResults({
           <div>
             <span>Time taken</span>
             <strong>{formatTime(summary.elapsedMs)}</strong>
-            <span>Of 30 minutes available</span>
+            <span>Of {DIAGNOSTIC_MINUTES} minutes available</span>
           </div>
         </div>
 
@@ -155,7 +155,7 @@ export default function UnlockedResults({
                 </p>
                 <Link
                   className="inline-flex items-center justify-center gap-3 border border-line text-foreground bg-surface py-[11px] px-3.5 text-[11px]! rounded-[6px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed [&_svg]:w-[15px] [&_svg]:h-[15px] max-[600px]:py-2.5 max-[600px]:px-3 max-[600px]:gap-1.5"
-                  href={`/diagnostic/practice?section=${encodeURIComponent(item.section)}`}
+                  href={`/diagnostic/practice?section=${encodeURIComponent(item.sectionId)}`}
                 >
                   Begin practice review
                   <DiagnosticIcon name="arrow" />
@@ -164,9 +164,9 @@ export default function UnlockedResults({
             ))}
           </div>
           <p className="text-[11px]! my-[25px] mx-0">
-            For now, practice reuses the five diagnostic questions in each
-            section. It supports review; repeated answers do not provide new
-            diagnostic evidence.
+            Practice uses new questions from the bank, never ones you have
+            already answered. A study plan built from these results arrives in
+            a later update.
           </p>
         </section>
         <p className="text-[11px]! my-[25px] mx-0"></p>
