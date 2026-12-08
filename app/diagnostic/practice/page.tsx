@@ -8,9 +8,13 @@ export const metadata: Metadata = { title: "Practice | GMAT Prep" };
 async function PrivatePractice({
   searchParams,
 }: PageProps<"/diagnostic/practice">) {
-  const { section } = await searchParams;
-  const query =
-    typeof section === "string" ? `?${new URLSearchParams({ section })}` : "";
+  const params = await searchParams;
+  const kept = Object.fromEntries(
+    (["section", "topic", "skill"] as const).flatMap((key) =>
+      typeof params[key] === "string" ? [[key, params[key] as string]] : [],
+    ),
+  );
+  const query = Object.keys(kept).length ? `?${new URLSearchParams(kept)}` : "";
   return (
     <RequireAuth next={`/diagnostic/practice${query}`}>
       <PracticeScreen />

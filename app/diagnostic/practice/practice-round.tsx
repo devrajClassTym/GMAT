@@ -20,10 +20,11 @@ import { QuestionView } from "../../components/question-view";
 import { formatTime, type ServerSession, type SessionItem } from "../attempt";
 import { DiagnosticIcon } from "../ui";
 import { DiagnosticModal } from "../modal";
-import { AnswerFeedback } from "./answer-feedback";
+import { AnswerFeedback, type AnswerNote } from "./answer-feedback";
+import { RoundReview, reasonLabel } from "./round-review";
 import { AiMentor } from "./ai-mentor";
 import { useMentorChats } from "./use-mentor-chats";
-import type { Settings } from "./practice-engine";
+import type { RoundSummary, Settings } from "./practice-engine";
 
 export const PRACTICE_KEY = "gmat-practice-session";
 
@@ -44,7 +45,10 @@ type Item = {
   isCorrect?: boolean;
   solution?: Solution | null;
   timeMs: number;
-  mistakeReasons?: string[];
+  /** When the server served it, on the server's clock (per-question timer, rule 2). */
+  servedAt: number;
+  /** The reason or guess flag saved on the server. */
+  note?: AnswerNote | null;
 };
 
 export type PracticeStart =
@@ -60,17 +64,32 @@ function fromServer(item: SessionItem): Item {
   return {
     question: item.question,
     draft: item.answer?.response ?? null,
-    status: item.answer ? "saved" : "open",
+    status: item.answer ? "saved" : item.timed_out ? "timeout" : "open",
     clientAttemptId: item.answer?.client_attempt_id ?? null,
     isCorrect: item.answer?.is_correct,
     timeMs: 0,
+    servedAt: item.served_at ? Date.parse(item.served_at) : Date.now(),
+    note: item.reason ? { reason: item.reason.error_reason_code, guessed: item.reason.guessed_correct } : null,
   };
 }
+
+/** "Algebra and equations · Ratios and percents · Rest of Quant", or the sections for older rounds. */
+const roundLabel = (s: ServerSession | null) =>
+  s?.plan?.length
+    ? s.plan.map(slot => slot.label).join(" · ")
+    : s?.sections?.length
+      ? s.sections.map(sectionName).join(", ")
+      : "All sections";
+
+const timingOf = (s: ServerSession): Pick<Settings, "timing" | "seconds"> => ({
+  timing: s.timing ?? "untimed",
+  seconds: s.time_limit_seconds ?? 0,
+});
 
 export function PracticeRound({ start, onReset }: { start: PracticeStart; onReset: () => void }) {
   const [session, setSession] = useState<ServerSession | null>(null);
   const [settings, setSettings] = useState<Settings>(
-    start.kind === "new" ? start.settings : { sections: null, length: 20, timing: "untimed", seconds: 0 },
+    start.kind === "new" ? start.settings : { topics: null, length: 20, timing: "untimed", seconds: 0 },
   );
   const [items, setItems] = useState<Item[]>([]);
   const [index, setIndex] = useState(0);
@@ -78,9 +97,14 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [startedAt] = useState(() => Date.now());
+  const [startedAt, setStartedAt] = useState(() => Date.now());
   const [endedAt, setEndedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [summary, setSummary] = useState<RoundSummary | null>(null);
+  /** Server clock minus this browser's clock, so timers follow the server (rule 2). */
+  const clockOffset = useRef(0);
+  const [offset, setOffset] = useState(0);
+  const serverNow = () => Date.now() + clockOffset.current;
   const live = useRef({ items, index, session, finished });
   useEffect(() => {
     live.current = { items, index, session, finished };
@@ -99,7 +123,10 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
     live.current.finished = reason;
     setEndedAt(Date.now()); // the clock stops here
     setFinished(reason);
-    if (s) await api(`/sessions/${s.id}/complete`, { body: {} }).catch(() => undefined);
+    if (s) {
+      await api(`/sessions/${s.id}/complete`, { body: {} }).catch(() => undefined);
+      setSummary(await api<RoundSummary>(`/sessions/${s.id}/summary`).catch(() => null));
+    }
     try { localStorage.removeItem(PRACTICE_KEY); } catch { /* nothing to clear */ }
   }, []);
 
@@ -109,7 +136,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
     setLoading(true);
     setError("");
     try {
-      const next = await api<{ done: boolean; position?: number; question?: StudentQuestion }>(`/sessions/${s.id}/next`, { body: {} });
+      const next = await api<{ done: boolean; position?: number; served_at?: string; question?: StudentQuestion }>(`/sessions/${s.id}/next`, { body: {} });
       if (next.done || !next.question) {
         await end(live.current.items.length ? "finished" : "no_more");
         return;
@@ -119,7 +146,8 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
         const at = list.findIndex(item => item.question.question_id === question.question_id);
         if (at >= 0) { setIndex(at); return list; }
         setIndex(list.length);
-        return [...list, { question, draft: null, status: "open", clientAttemptId: null, timeMs: 0 }];
+        const servedAt = next.served_at ? Date.parse(next.served_at) : serverNow();
+        return [...list, { question, draft: null, status: "open", clientAttemptId: null, timeMs: 0, servedAt }];
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the next question.");
@@ -139,19 +167,27 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
           if (s.status !== "active") throw new ApiError(404, "That round has ended.");
           setSettings(current => ({
             ...current,
-            sections: s.sections,
-            length: s.target_count === 10 ? 10 : s.target_count === null ? "unlimited" : 20,
+            ...timingOf(s),
+            topics: s.topics ?? null,
+            length: s.target_count === null ? "unlimited" : s.target_count <= 10 ? 10 : 20,
           }));
         } else {
+          const chosen = start.settings;
           s = await api("/sessions", {
             body: {
               mode: "practice",
-              target_count: start.settings.length === "unlimited" ? null : start.settings.length,
-              sections: start.settings.sections,
+              target_count: chosen.length === "unlimited" ? null : chosen.length,
+              ...(chosen.skill ? { skill: chosen.skill } : { topics: chosen.topics }),
+              timing: chosen.timing,
+              ...(chosen.timing === "untimed" ? {} : { time_limit_seconds: chosen.seconds }),
             },
           });
         }
         if (cancelled) return;
+        clockOffset.current = Date.parse(s.server_now) - Date.now();
+        setOffset(clockOffset.current);
+        // After a refresh the round's clock continues from when the server started it.
+        if (start.kind === "resume") setStartedAt(Date.parse(s.created_at) - clockOffset.current);
         try { localStorage.setItem(PRACTICE_KEY, s.id); } catch { /* resume just won't be offered */ }
         live.current.session = s;
         setSession(s);
@@ -174,7 +210,8 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Clocks: round and per-question limits are for the student's own pacing.
+  // Clocks. The limits are kept by the server; these only show them and tell the
+  // server when a question's time is up, so the round can move on.
   useEffect(() => {
     if (finished) return; // no clock once the round has ended
     let last = performance.now();
@@ -186,13 +223,15 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
       const { items: list, index: i, finished: done } = live.current;
       if (done) return;
       const current = list[i];
+      const s = live.current.session;
       if (current && (current.status === "open" || current.status === "failed")) {
         const timeMs = current.timeMs + elapsed;
-        if (settings.timing === "question" && timeMs >= settings.seconds * 1000) {
-          patch(i, { timeMs: settings.seconds * 1000, status: "timeout" });
+        if (settings.timing === "question" && serverNow() >= current.servedAt + settings.seconds * 1000) {
+          patch(i, { timeMs, status: "timeout" });
+          if (s) void api(`/sessions/${s.id}/questions/${current.question.question_id}/timeout`, { body: {} }).catch(() => undefined);
         } else patch(i, { timeMs });
       }
-      if (settings.timing === "round" && Date.now() - startedAt >= settings.seconds * 1000) void end("timeout");
+      if (settings.timing === "round" && s?.deadline_at && serverNow() >= Date.parse(s.deadline_at)) void end("timeout");
     }, 250);
     return () => window.clearInterval(timer);
   }, [settings, startedAt, patch, end, finished]);
@@ -217,19 +256,44 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
       const solution = await api<Solution>(`/sessions/${s.id}/questions/${item.question.question_id}/solution`).catch(() => null);
       patch(i, { solution });
     } catch (e) {
+      if (e instanceof ApiError && e.code === "question_timed_out") {
+        patch(i, { status: "timeout" });
+        return;
+      }
+      if (e instanceof ApiError && e.code === "session_ended") {
+        void end(live.current.session?.timing === "round" ? "timeout" : "finished"); // ended on the server
+        return;
+      }
       patch(i, {
         status: "failed",
         error: isNetworkError(e) ? "Not saved yet. Check your connection and retry." : (e as Error).message,
       });
     }
+  }, [patch, end]);
+
+  // One reason per wrong answer, or "was that a guess?" for a right one (D5). Saved on the
+  // server so the Mistake Log can use it; a failure here never blocks the round.
+  const saveNote = useCallback(async (i: number, note: AnswerNote) => {
+    const { items: list, session: s } = live.current;
+    const item = list[i];
+    if (!s || !item) return;
+    const before = item.note ?? { reason: null, guessed: null };
+    const same = before.reason === note.reason && (before.guessed ?? false) === (note.guessed ?? false);
+    if (same) return;
+    patch(i, { note });
+    await api(`/sessions/${s.id}/questions/${item.question.question_id}/reason`, {
+      method: "PUT",
+      body: item.isCorrect ? { guessed_correct: note.guessed } : { error_reason_code: note.reason },
+    }).catch(() => patch(i, { note: before }));
   }, [patch]);
 
   const current = items[index];
   const submitted = items.filter(item => item.status === "saved").length;
   const correct = items.filter(item => item.isCorrect).length;
-  const target = settings.length === "unlimited" ? null : settings.length;
-  const roundLeft = Math.max(0, startedAt + settings.seconds * 1000 - now);
-  const questionLeft = current ? Math.max(0, settings.seconds * 1000 - current.timeMs) : 0;
+  const target = session ? session.target_count : settings.length === "unlimited" ? null : settings.length;
+  const nowOnServer = now + offset;
+  const roundLeft = session?.deadline_at ? Math.max(0, Date.parse(session.deadline_at) - nowOnServer) : 0;
+  const questionLeft = current ? Math.max(0, current.servedAt + settings.seconds * 1000 - nowOnServer) : 0;
   const left = settings.timing === "round" ? roundLeft : questionLeft;
   const atLatest = index === items.length - 1;
   const canContinue = current && (current.status === "saved" || current.status === "timeout");
@@ -249,7 +313,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
               <h1 ref={heading} tabIndex={-1}>{finished === "timeout" ? "Time’s up." : "Practice complete."}</h1>
               <p>
                 {finished === "no_more"
-                  ? "You have answered every available question in these sections. New questions are added over time."
+                  ? "You have answered every available question in these topics. New questions are added over time."
                   : finished === "stopped"
                     ? "You ended this round."
                     : "One more round in the books."}{" "}
@@ -274,19 +338,24 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
             <div><span>Total round time</span><strong>{formatTime((endedAt ?? now) - startedAt)}</strong></div>
           </section>
           <p className="text-[11px] text-muted mb-4">Based on {submitted} answered question{submitted === 1 ? "" : "s"}.</p>
+          {summary && <RoundReview summary={summary} />}
           {items.length > 0 && (
             <section aria-labelledby="review-title">
               <h2 id="review-title" className="text-[15px] font-semibold mb-3">Question review</h2>
               <div className="border border-line rounded-[12px] overflow-hidden">
                 {items.map((item, i) => {
                   const status = item.status === "timeout" ? "Timed out" : item.status === "saved" ? (item.isCorrect ? "Correct" : "Incorrect") : "Not answered";
+                  const extra = summary?.questions.find(q => q.question_id === item.question.question_id);
                   return (
                     <details key={item.question.question_id} className="[&:not(:first-child)]:border-t [&:not(:first-child)]:border-t-line [&_summary]:flex [&_summary]:items-center [&_summary]:gap-4 [&_summary]:py-3.5 [&_summary]:px-4.5 [&_summary]:cursor-pointer [&_summary]:list-none">
                       <summary>
                         <span className="text-muted text-[11px] tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                         <span className="flex-1 min-w-0">
                           <strong className="block text-[12px] font-[550]">{typeName(item.question.question_type)}</strong>
-                          <small className="block text-muted text-[10px] mt-[3px]">{sectionName(item.question.section)}</small>
+                          <small className="block text-muted text-[10px] mt-[3px]">
+                            {extra ? extra.skill_name : sectionName(item.question.section)}
+                            {extra?.is_repeat && " · seen before (not counted in your skill stats)"}
+                          </small>
                         </span>
                         <span className="rounded-[20px] py-[5px] px-[9px] text-[10px] text-muted bg-background whitespace-nowrap">{status}</span>
                         <span className="text-muted text-[11px] tabular-nums max-[700px]:hidden">{formatTime(item.timeMs)}</span>
@@ -296,6 +365,18 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
                         <p><span className="text-muted">Your answer: </span>{item.status === "saved" ? describeAnswer(item.question, item.draft) : status}</p>
                         {item.solution && (
                           <p><span className="text-muted">Correct answer: </span>{describeAnswer(item.question, item.solution.correct_answer)}</p>
+                        )}
+                        {extra?.error_reason_code && (
+                          <p><span className="text-muted">Your reason: </span>{reasonLabel(extra.error_reason_code)}</p>
+                        )}
+                        {extra?.guessed_correct && <p className="text-muted">You said this was a guess.</p>}
+                        {extra && extra.earlier_attempts.length > 0 && (
+                          <p>
+                            <span className="text-muted">Earlier attempts: </span>
+                            {extra.earlier_attempts
+                              .map(a => `${a.is_correct ? "right" : "wrong"} on ${new Date(a.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`)
+                              .join(", ")}
+                          </p>
                         )}
                       </div>
                     </details>
@@ -335,8 +416,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
             <div className="mr-auto [&_strong]:block [&_strong]:text-[14px] [&_strong]:font-semibold [&_>_span]:block [&_>_span]:mt-[5px] [&_>_span]:text-[10px] [&_>_span]:text-muted max-[600px]:w-full">
               <strong>GMAT Practice</strong>
               <span>
-                {target === null ? "Unlimited" : `${target} questions`} ·{" "}
-                {settings.sections ? settings.sections.map(sectionName).join(", ") : "All sections"}
+                {target === null ? "Unlimited" : `${target} questions`} · {roundLabel(session)}
               </span>
             </div>
             <div
@@ -372,7 +452,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
               </div>
               <div className="flex items-start gap-2 border-t border-t-line mt-[25px] pt-[17px] text-muted [&_svg]:shrink-0 [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:mt-[3px] [&_p]:text-[10px] [&_p]:leading-[1.8] [&_p]:m-0 max-[600px]:hidden">
                 <DiagnosticIcon name="lock" />
-                <p>Once submitted, an answer is final. Each new question is one you haven’t answered before.</p>
+                <p>Once submitted, an answer is final. New questions come first; if a skill runs out, you may see one you answered before.</p>
               </div>
             </aside>
             <section className="pt-7.5 px-8.5 pb-5.5 min-w-0 max-[900px]:pt-6.5 max-[900px]:px-[23px] max-[600px]:py-[23px] max-[600px]:px-[17px]" aria-labelledby="practice-question">
@@ -412,10 +492,10 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
                   correct={current.isCorrect}
                   answer={current.solution ? describeAnswer(current.question, current.solution.correct_answer) : current.solution === null ? "Not available right now." : "Loading…"}
                   explanation={current.solution ? { steps: current.solution.steps, text: current.solution.explanation, trap: current.solution.your_choice_rationale } : null}
-                  selectedReasons={current.mistakeReasons ?? []}
+                  note={current.note ?? null}
                   lastQuestion={target !== null && items.length >= target && atLatest}
-                  onContinue={reasons => {
-                    if (reasons !== undefined) patch(index, { mistakeReasons: reasons });
+                  onContinue={note => {
+                    if (note) void saveNote(index, note);
                     goOn();
                   }}
                 />
