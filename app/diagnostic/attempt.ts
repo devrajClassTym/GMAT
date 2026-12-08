@@ -13,7 +13,17 @@ export type SavedAnswer = {
   is_correct?: boolean;
 };
 
-export type SessionItem = { position: number; question: StudentQuestion; answer: SavedAnswer | null };
+export type SessionItem = {
+  position: number;
+  question: StudentQuestion;
+  answer: SavedAnswer | null;
+  /** When the server served it (practice per-question timer). */
+  served_at?: string;
+  /** Practice: the per-question timer ran out before an answer was saved. */
+  timed_out?: boolean;
+  /** Practice: the reason or guess flag the student gave after answering. */
+  reason?: { error_reason_code: string | null; guessed_correct: boolean | null };
+};
 
 export type ServerSession = {
   id: string;
@@ -26,6 +36,12 @@ export type ServerSession = {
   created_at: string;
   completed_at: string | null;
   sections: string[] | null;
+  /** Practice: chosen topics (null when started from a skill or the report). */
+  topics?: string[] | null;
+  /** Practice: the plan's slots, e.g. "10 from Algebra and equations". */
+  plan?: { label: string; skills: string[]; count: number }[] | null;
+  timing?: "untimed" | "round" | "question";
+  time_limit_seconds?: number | null;
   /** An anonymous diagnostic: results are held until sign-up or sign-in claims it (rule 11). */
   needs_account?: boolean;
   /** After this time an unclaimed diagnostic can no longer be claimed. */

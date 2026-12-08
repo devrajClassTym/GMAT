@@ -21,6 +21,12 @@ export function PracticeScreen() {
   return start ? (
     <PracticeRound key={start.kind === "resume" ? start.sessionId : "new"} start={start} onReset={() => setChosen(null)} />
   ) : (
-    <PracticeSetup key={params.get("section")} section={params.get("section")} onStart={settings => setChosen({ kind: "new", settings })} />
+    <PracticeSetup
+      key={`${params.get("section")}|${params.get("topic")}|${params.get("skill")}`}
+      section={params.get("section")}
+      topic={params.get("topic")}
+      skill={params.get("skill")}
+      onStart={settings => setChosen({ kind: "new", settings })}
+    />
   );
 }
