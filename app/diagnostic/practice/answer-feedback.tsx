@@ -9,12 +9,15 @@ export function AnswerFeedback({
   selectedReasons,
   onContinue,
   lastQuestion,
+  explanation,
 }: {
   correct: boolean;
   answer: string;
   selectedReasons: string[];
   onContinue: (reasons?: string[]) => void;
   lastQuestion: boolean;
+  /** Worked solution from the server, shown only after the answer was submitted. */
+  explanation?: { steps: string[]; text: string | null; trap: string | null } | null;
 }) {
   const [draftReasons, setDraftReasons] = useState(selectedReasons);
   return (
@@ -28,6 +31,18 @@ export function AnswerFeedback({
         </div>
         {!correct && <button type="button" onClick={() => onContinue()} className="shrink-0 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface hover:text-foreground">Skip →</button>}
       </div>
+      {explanation && (explanation.trap || explanation.steps.length > 0 || explanation.text) && (
+        <details className="mt-3 text-xs leading-relaxed" open={!correct}>
+          <summary className="cursor-pointer font-semibold">How to solve it</summary>
+          {explanation.trap && <p className="mt-2"><span className="font-semibold">Why your choice is tempting: </span>{explanation.trap}</p>}
+          {explanation.steps.length > 0 && (
+            <ol className="mt-2 list-decimal pl-5 grid gap-1">
+              {explanation.steps.map((step, i) => <li key={i}>{step}</li>)}
+            </ol>
+          )}
+          {explanation.text && <p className="mt-2">{explanation.text}</p>}
+        </details>
+      )}
       {!correct && (
         <fieldset className="mt-3 min-w-0 border-0 p-0">
           <legend className="text-xs font-semibold">Why did you go wrong? <span className="font-normal text-muted">(optional)</span></legend>

@@ -3,17 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DiagnosticIcon } from "../ui";
-import {
-  approvedQuestions,
-  selectQuestions,
-  topicKey,
-  type Settings,
-  type Timing,
-} from "./practice-engine";
+import { SECTIONS, sectionName } from "../../../lib/question";
+import type { Settings, Timing } from "./practice-engine";
 
-const sections = [
-  ...new Set(approvedQuestions.map((question) => question.section)),
-];
+const sections = SECTIONS;
 
 export function PracticeSetup({
   section,
@@ -23,24 +16,20 @@ export function PracticeSetup({
   onStart: (settings: Settings) => void;
 }) {
   const [selectedSections, setSelectedSections] = useState<string[]>(() =>
-    sections.filter((name) => !section || name === section),
+    sections.filter((name) => !section || !sections.includes(section) || name === section),
   );
-  const [length, setLength] = useState<number | "unlimited">(10);
+  const [length, setLength] = useState<Settings["length"]>(20);
   const [timing, setTiming] = useState<Timing>("untimed");
   const [minutes, setMinutes] = useState(20);
   const [seconds, setSeconds] = useState(120);
-  const selectedQuestions = approvedQuestions.filter((question) =>
-    selectedSections.includes(question.section),
-  );
-  const topics = selectedQuestions.map(topicKey);
   const settings: Settings = {
-    topics,
+    sections:
+      selectedSections.length === sections.length ? null : selectedSections,
     length,
     timing,
     seconds: timing === "round" ? minutes * 60 : seconds,
   };
-  const available = selectedQuestions.length;
-  const count = selectQuestions(settings).length;
+  const count = selectedSections.length;
   const validTime =
     timing === "untimed" ||
     (Number.isInteger(settings.seconds) &&
@@ -68,7 +57,7 @@ export function PracticeSetup({
             <legend>Main topics</legend>
             <div className="flex items-center gap-3.5 mt-0 mx-0 mb-4.5 flex-wrap [&_span]:text-muted [&_span]:text-[11px] [&_span]:mr-auto [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-accent [&_button]:py-1 [&_button]:px-0 [&_button]:text-[11px]">
               <span role="status">
-                {available} approved questions available
+                {selectedSections.length} of {sections.length} sections selected
               </span>
               <button
                 type="button"
@@ -100,7 +89,7 @@ export function PracticeSetup({
                   <span className="w-2.5 text-[11px]" aria-hidden="true">
                     {selectedSections.includes(name) ? "✓" : "+"}
                   </span>
-                  <span>{name}</span>
+                  <span>{sectionName(name)}</span>
                 </label>
               ))}
             </div>
@@ -109,7 +98,7 @@ export function PracticeSetup({
             <fieldset className="border-0 p-0 m-0 min-w-0 [&_legend]:text-[13px] [&_legend]:font-[650] [&_legend]:mb-2.5 [&_p]:text-muted [&_p]:text-[11px] [&_p]:leading-[1.6] [&_p]:mt-2.5 [&_p]:mx-0 [&_p]:mb-0">
               <legend>Round length</legend>
               <div className="flex gap-1 p-1 rounded-[9px] bg-background border border-line">
-                {([10, 15, 20, "unlimited"] as const).map((value) => (
+                {([10, 20, "unlimited"] as const).map((value) => (
                   <label
                     className="[&_input]:absolute [&_input]:w-px [&_input]:h-px [&_input]:opacity-0 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-offset-[3px] relative flex flex-1 justify-center items-center py-2 px-[7px] border border-transparent rounded-[6px] text-[11px] whitespace-nowrap cursor-pointer text-muted has-[:checked]:border-line has-[:checked]:bg-surface has-[:checked]:text-foreground has-[:checked]:shadow-[0_1px_3px_var(--shadow)] has-[:checked]:font-semibold"
                     key={value}
@@ -132,9 +121,7 @@ export function PracticeSetup({
               <p>
                 {length === "unlimited"
                   ? "Until you stop or content runs out. No repeats."
-                  : available < length
-                    ? `${count} of ${length} questions available. This round has ${count}.`
-                    : `${count} questions from your selected topics.`}
+                  : `Up to ${length} questions you haven’t answered before.`}
               </p>
             </fieldset>
             <fieldset className="border-0 p-0 m-0 min-w-0 [&_legend]:text-[13px] [&_legend]:font-[650] [&_legend]:mb-2.5 [&_p]:text-muted [&_p]:text-[11px] [&_p]:leading-[1.6] [&_p]:mt-2.5 [&_p]:mx-0 [&_p]:mb-0">
@@ -209,13 +196,13 @@ export function PracticeSetup({
               className="inline-flex items-center justify-center gap-[13px] bg-accent text-button-text border border-transparent py-3 px-[17px] rounded-[7px] text-[12px]! font-[550]! no-underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 [&_svg]:shrink-0"
               disabled={!count || !validTime}
             >
-              Start Practice · {count} questions
+              Start Practice · {length === "unlimited" ? "Unlimited" : `${length} questions`}
               <DiagnosticIcon name="arrow" />
             </button>
           </div>
           <p className="text-center text-muted text-[10px] leading-[1.8] mt-[19px]">
-            Sample question bank with demo approval statuses. Questions are
-            shared with the diagnostic.
+            Questions come from the live question bank. You won’t see a
+            question you have already answered.
           </p>
         </form>
       </main>
