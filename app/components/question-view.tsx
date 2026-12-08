@@ -20,14 +20,33 @@ import {
 const optionClass = (selected: boolean, locked: boolean) =>
   `flex items-center gap-[15px] border border-line py-3 px-4 rounded-[7px] text-[14px] cursor-pointer hover:border-accent [&_input]:absolute [&_input]:w-px [&_input]:h-px [&_input]:opacity-0 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-offset-[3px] ${selected ? "[&&]:border-accent [&&]:bg-[color-mix(in_srgb,_var(--accent)_7%,_var(--surface))] [&&]:[&_>_span:first-of-type]:border-accent [&&]:[&_>_span:first-of-type]:text-accent [&&]:[&_>_span:last-child]:border-4 [&&]:[&_>_span:last-child]:border-accent" : ""} ${locked ? "[&&]:cursor-default" : ""}`;
 
+/** Text to show above a stimulus: drops a plain-text copy of a table that is also drawn as a table. */
+function introText(stimulus: Stimulus): string {
+  const text = stimulus.content ?? "";
+  if (stimulus.kind === "table" && stimulus.table) {
+    return text.split("\n").filter(line => !line.trim().startsWith("|")).join("\n").trim();
+  }
+  return text;
+}
+
+/** "(1) text" in the bank already carries its number; avoid showing "(1) (1)". */
+const statementText = (statement: string | { text: string }) =>
+  (typeof statement === "string" ? statement : statement.text).replace(/^\(\d+\)\s*/, "");
+
+/** Data Sufficiency instructions repeat all five answer choices, which are listed right below. */
+const instructionText = (question: StudentQuestion) =>
+  question.response.format === "single_choice"
+    ? question.instructions.replace(/\s*Select one answer choice:[\s\S]*$/, " Select one answer choice.").trim()
+    : question.instructions;
+
 function StimulusBlock({ stimulus }: { stimulus: Stimulus }) {
   const box = "bg-background border border-line rounded-[8px] py-4.5 px-5 mt-5.5 text-[13px] leading-[1.9]";
   return (
     <figure className={box} aria-label={stimulus.title ?? stimulus.kind}>
       {stimulus.title && <figcaption className="text-[11px] font-semibold text-muted mb-2">{stimulus.title}</figcaption>}
       {/* A statements stimulus repeats its statements in content, so show the list only. */}
-      {stimulus.content && !(stimulus.kind === "statements" && stimulus.statements?.length) && (
-        <p className="whitespace-pre-line m-0">{stimulus.content}</p>
+      {introText(stimulus) && !(stimulus.kind === "statements" && stimulus.statements?.length) && (
+        <p className="whitespace-pre-line m-0">{introText(stimulus)}</p>
       )}
       {stimulus.kind === "table" && stimulus.table && (
         <div className="overflow-x-auto mt-2">
@@ -48,7 +67,7 @@ function StimulusBlock({ stimulus }: { stimulus: Stimulus }) {
           {stimulus.statements.map((statement, i) => (
             <li key={i}>
               <strong className="font-semibold">({i + 1})</strong>{" "}
-              {typeof statement === "string" ? statement : statement.text}
+              {statementText(statement)}
             </li>
           ))}
         </ol>
@@ -131,7 +150,7 @@ export const QuestionView = forwardRef<HTMLHeadingElement, {
       >
         {blanksInStem ? <StemWithBlanks question={question} render={select} /> : question.stem}
       </h2>
-      <p className="text-[11px] text-muted mt-0 mb-5">{question.instructions}</p>
+      <p className="text-[11px] text-muted mt-0 mb-5">{instructionText(question)}</p>
 
       <fieldset className="grid gap-[11px] border-0 m-0 p-0 min-w-0" disabled={locked}>
         <legend className="sr-only">Your answer</legend>

@@ -79,6 +79,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
   const [error, setError] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [startedAt] = useState(() => Date.now());
+  const [endedAt, setEndedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const live = useRef({ items, index, session, finished });
   useEffect(() => {
@@ -95,6 +96,8 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
   const end = useCallback(async (reason: "finished" | "stopped" | "timeout" | "no_more") => {
     const s = live.current.session;
     if (live.current.finished) return;
+    live.current.finished = reason;
+    setEndedAt(Date.now()); // the clock stops here
     setFinished(reason);
     if (s) await api(`/sessions/${s.id}/complete`, { body: {} }).catch(() => undefined);
     try { localStorage.removeItem(PRACTICE_KEY); } catch { /* nothing to clear */ }
@@ -173,6 +176,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
 
   // Clocks: round and per-question limits are for the student's own pacing.
   useEffect(() => {
+    if (finished) return; // no clock once the round has ended
     let last = performance.now();
     const timer = window.setInterval(() => {
       const t = performance.now();
@@ -191,7 +195,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
       if (settings.timing === "round" && Date.now() - startedAt >= settings.seconds * 1000) void end("timeout");
     }, 250);
     return () => window.clearInterval(timer);
-  }, [settings, startedAt, patch, end]);
+  }, [settings, startedAt, patch, end, finished]);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -267,7 +271,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
             <div><span>Correct answers</span><strong>{correct}<small> / {items.length}</small></strong></div>
             <div><span>Accuracy · answered questions</span><strong>{submitted ? `${Math.round((correct / submitted) * 100)}%` : "—"}</strong></div>
             <div><span>Questions answered</span><strong>{submitted}<small> / {items.length}</small></strong></div>
-            <div><span>Total round time</span><strong>{formatTime(now - startedAt)}</strong></div>
+            <div><span>Total round time</span><strong>{formatTime((endedAt ?? now) - startedAt)}</strong></div>
           </section>
           <p className="text-[11px] text-muted mb-4">Based on {submitted} answered question{submitted === 1 ? "" : "s"}.</p>
           {items.length > 0 && (
