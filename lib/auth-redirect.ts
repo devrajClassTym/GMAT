@@ -3,6 +3,7 @@ const destinations = new Set([
   "/diagnostic/practice",
   "/exam",
   "/diagnostic/results",
+  "/onboarding",
 ]);
 
 export function authDestination(next: string | null): string {

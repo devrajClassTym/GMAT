@@ -12,7 +12,7 @@ import { DiagnosticModal } from "../modal";
 import { LockedResultsBackdrop } from "./locked-backdrop";
 
 // The report loads only once the diagnostic belongs to the signed-in account.
-const UnlockedResults = lazy(() => import("./unlocked-results"));
+const DiagnosisReportView = lazy(() => import("./diagnosis-report"));
 
 type Finished = ServerSession & { questions: SessionItem[] };
 const loadSession = (id: string) => api<Finished>(`/sessions/${id}`);
@@ -76,7 +76,14 @@ export function ResultsScreen() {
           saveSessionId(null);
           router.replace("/diagnostic");
         } else if (found.status === "active") router.replace("/diagnostic/test");
-        else setAttempt(found);
+        else if (user && !found.needs_account) {
+          // Sign-up comes before results; onboarding sits between them (PRD journey, FR-003).
+          return api<{ completed: boolean }>("/user/onboarding").then((onboarding) => {
+            if (cancelled) return;
+            if (onboarding.completed) setAttempt(found);
+            else router.replace(`/onboarding?${new URLSearchParams({ next: "/diagnostic/results" })}`);
+          });
+        } else setAttempt(found);
       })
       .catch((error) => {
         if (!cancelled) setLoadError(error instanceof Error ? error.message : "Could not load your results.");
@@ -134,7 +141,7 @@ export function ResultsScreen() {
           </div>
         }
       >
-        <UnlockedResults session={attempt} name={user.name} />
+        <DiagnosisReportView sessionId={attempt.id} name={user.name} />
       </Suspense>
     );
 
