@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { AUTH_TOKEN, type AuthUser } from "../lib/auth";
+import { api, ApiError } from "../lib/api";
+import type { AuthUser } from "../lib/auth";
 
 const AuthContext = createContext<{
   user: AuthUser | null;
@@ -20,22 +21,16 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     async function loadSession() {
       try {
-        const token = localStorage.getItem(AUTH_TOKEN);
         let user: AuthUser | null = null;
-        if (token) {
-          const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/user/me`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (response.status === 401 || response.status === 403) {
-            localStorage.removeItem(AUTH_TOKEN);
-          } else {
-            if (!response.ok) throw new Error("Unable to check your login. Please reload to try again.");
-            const profile = await response.json();
-            if (!profile || (typeof profile.id !== "string" && typeof profile.id !== "number") || typeof profile.name !== "string") {
-              throw new Error("The server returned an invalid user profile.");
-            }
-            user = { id: String(profile.id), name: profile.name };
+        try {
+          // The sign-in cookie is sent automatically; 401 simply means signed out.
+          const profile = await api<{ id?: unknown; name?: unknown }>("/user/me");
+          if (!profile || (typeof profile.id !== "string" && typeof profile.id !== "number") || typeof profile.name !== "string") {
+            throw new Error("The server returned an invalid user profile.");
           }
+          user = { id: String(profile.id), name: profile.name };
+        } catch (error) {
+          if (!(error instanceof ApiError && (error.status === 401 || error.status === 403))) throw error;
         }
         if (active) setSession({ user, loading: false, error: "" });
       } catch {
