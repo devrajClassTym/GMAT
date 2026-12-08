@@ -26,6 +26,10 @@ export type ServerSession = {
   created_at: string;
   completed_at: string | null;
   sections: string[] | null;
+  /** An anonymous diagnostic: results are held until sign-up or sign-in claims it (rule 11). */
+  needs_account?: boolean;
+  /** After this time an unclaimed diagnostic can no longer be claimed. */
+  claim_expires_at?: string | null;
   questions?: SessionItem[];
 };
 

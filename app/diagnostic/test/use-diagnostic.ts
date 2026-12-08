@@ -5,22 +5,36 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, isNetworkError } from "../../../lib/api";
 import { isComplete, type AnswerValue } from "../../../lib/question";
 import type { SaveState, ServerSession, SessionItem } from "../attempt";
-import { readNotes, readSessionId, saveNotes, saveSessionId, type LocalNotes } from "../attempt-storage";
+import { readNotes, readSessionId, saveNotes, saveSessionId, takeRestartRequest, type LocalNotes } from "../attempt-storage";
 
 type Loaded = { session: ServerSession & { questions: SessionItem[] }; offsetMs: number };
 
 async function loadOrStart(): Promise<Loaded> {
-  const known = readSessionId();
+  const restart = takeRestartRequest();
+  const known = restart ? null : readSessionId();
   const startedAt = Date.now();
   if (known) {
     try {
       const session = await api<Loaded["session"]>(`/sessions/${known}`);
       return { session, offsetMs: Date.parse(session.server_now) - (startedAt + Date.now()) / 2 };
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      // 404: not this browser's any more; 410: expired. Either way, start (or resume) on the server.
+      if (!(error instanceof ApiError && (error.status === 404 || error.status === 410))) throw error;
     }
   }
-  const created = await api<ServerSession>("/sessions", { body: { mode: "diagnostic" } });
+  let created: ServerSession;
+  try {
+    // The server resumes a diagnostic this browser already has, unless the student asked to start over.
+    created = await api<ServerSession>("/sessions", { body: { mode: "diagnostic", ...(restart ? { restart: true } : {}) } });
+  } catch (error) {
+    // A signed-in student who already took it is shown that result instead.
+    if (error instanceof ApiError && error.code === "diagnostic_already_taken" && typeof error.data?.session_id === "string") {
+      saveSessionId(error.data.session_id);
+      const session = await api<Loaded["session"]>(`/sessions/${error.data.session_id}`);
+      return { session, offsetMs: 0 };
+    }
+    throw error;
+  }
   saveSessionId(created.id);
   const session = await api<Loaded["session"]>(`/sessions/${created.id}`);
   return { session, offsetMs: Date.parse(session.server_now) - Date.now() };

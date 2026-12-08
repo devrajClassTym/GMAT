@@ -4,7 +4,14 @@
  * scripts never see them.
  */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+    /** Short reason from the server, e.g. "email_taken" or "diagnostic_expired". */
+    public code?: string,
+    /** The whole error body, for safe extras such as an existing session id. */
+    public data?: Record<string, unknown>,
+  ) {
     super(message);
   }
 }
@@ -29,7 +36,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = data && typeof data.error === "string" ? data.error : "Something went wrong. Please try again.";
-    throw new ApiError(response.status, message);
+    const code = data && typeof data.code === "string" ? data.code : undefined;
+    throw new ApiError(response.status, message, code, data ?? undefined);
   }
   return data as T;
 }

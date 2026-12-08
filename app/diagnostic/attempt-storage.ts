@@ -31,6 +31,23 @@ function write(key: string, value: string | null): boolean {
 export const readSessionId = () => read(SESSION_KEY);
 export const saveSessionId = (id: string | null) => write(SESSION_KEY, id);
 
+/**
+ * "Not you? Start a new diagnostic" on a shared computer: the next start asks the
+ * server for a fresh diagnostic instead of resuming this browser's one.
+ */
+const RESTART_KEY = "gmat-diagnostic-restart";
+export function requestRestart() {
+  saveSessionId(null);
+  try { sessionStorage.setItem(RESTART_KEY, "1"); } catch { /* the server resumes the old one instead */ }
+}
+export function takeRestartRequest(): boolean {
+  try {
+    const asked = sessionStorage.getItem(RESTART_KEY) === "1";
+    sessionStorage.removeItem(RESTART_KEY);
+    return asked;
+  } catch { return false; }
+}
+
 export function readNotes(id: string): LocalNotes {
   try {
     const data = JSON.parse(read(localKey(id)) ?? "null");
