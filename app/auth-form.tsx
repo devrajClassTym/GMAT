@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { authDestination } from "../lib/auth-redirect";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -13,6 +13,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [emailTaken, setEmailTaken] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -27,16 +28,24 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       return;
     }
     setError("");
+    setEmailTaken(false);
     submitting.current = true;
     setPending(true);
     try {
       // The server answers with a secure sign-in cookie; no token is kept in the page.
-      await api(`/auth/${register ? "signup" : "login"}`, {
+      // A diagnostic taken in this browser is claimed by the server at the same time (rule 11).
+      const result = await api<{ diagnostic?: { status?: string } }>(`/auth/${register ? "signup" : "login"}`, {
         body: register ? { name, email, password } : { email, password },
       });
-      const next = new URLSearchParams(window.location.search).get("next");
-      window.location.replace(authDestination(next));
+      const destination = authDestination(new URLSearchParams(window.location.search).get("next"));
+      const expired = result?.diagnostic?.status === "expired" && destination.startsWith("/diagnostic/results");
+      window.location.replace(expired ? "/diagnostic/results?expired=1" : destination);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "email_taken") {
+        setEmailTaken(true);
+        setError("An account with this email already exists. Sign in instead; your diagnostic is still saved.");
+        return;
+      }
       const message = error instanceof Error ? error.message : "Unable to log in. Please try again.";
       setError(message);
     } finally {
@@ -138,6 +147,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <p className="text-danger text-[14px]" role="alert">
               {error}
             </p>
+          )}
+          {emailTaken && (
+            <Link
+              className="inline-block mt-1 text-accent text-[14px] font-semibold"
+              href={`/login?${new URLSearchParams({ next: authDestination(new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("next")) })}`}
+            >
+              Sign in instead
+            </Link>
           )}
         </form>
         <p className="text-muted text-[14px] leading-[1.6] mt-6 [&_a]:text-accent [&_a]:font-semibold">
