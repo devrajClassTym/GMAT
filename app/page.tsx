@@ -89,33 +89,31 @@ export default function Home() {
               Start my diagnostic <Icon name="arrow" />
             </Link>
             <p className="mt-[15px] mx-0 mb-0 text-[11px] leading-[1.9] text-muted">
-              15 questions · No signup to begin
+              15 questions · 30 minutes · No signup to begin
               <br />
               Account required to view results.
             </p>
           </div>
           <section
             className="[&&]:[&_>_div_>_svg]:block [&&]:[&_>_div_>_svg]:w-[17px] [&&]:[&_>_div_>_svg]:h-[17px] [&&]:[&_>_div_>_svg]:text-accent [&&]:[&_>_div_>_svg]:mb-2.5 max-w-190 mt-11 mx-0 mb-0 pt-8 border-t border-t-line grid grid-cols-[1fr_1.3fr_1fr] [&_>_div]:py-0 [&_>_div]:px-3 [&_>_div:first-child]:pl-0 [&_>_div_+_div]:border-l [&_>_div_+_div]:border-l-line [&_strong]:text-[29px] [&_strong]:font-[550] [&_strong]:tracking-[-1.4px] [&_strong_>_span]:text-accent [&_p]:mt-2 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-[11px] [&_p]:leading-[1.6] [&_p]:text-muted max-[600px]:mt-9.5 max-[600px]:grid-cols-[1fr_1.3fr_1fr] max-[600px]:[&_>_div]:px-[9px] max-[600px]:[&_strong]:text-[25px] max-[600px]:[&_p]:mt-1"
-            aria-label="Sample platform statistics"
+            aria-label="About the diagnostic"
           >
-            <div>
-              <Icon name="users" />
-              <strong>
-                10,000<span>+</span>
-              </strong>
-              <p>Learners registered</p>
-            </div>
-            <div>
-              <Icon name="chart" />
-              <strong>
-                24<span>%</span>
-              </strong>
-              <p>Average practice score improvement</p>
-            </div>
             <div>
               <Icon name="list" />
               <strong>15</strong>
               <p>Questions to get started</p>
+            </div>
+            <div>
+              <Icon name="chart" />
+              <strong>
+                30<span> min</span>
+              </strong>
+              <p>In one sitting; the clock can’t be paused</p>
+            </div>
+            <div>
+              <Icon name="spark" />
+              <strong>Free</strong>
+              <p>During the beta</p>
             </div>
           </section>
         </div>

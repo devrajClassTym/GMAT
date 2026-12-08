@@ -8,7 +8,7 @@ const steps = [
   {
     target: "timer",
     title: "Keep an eye on the clock",
-    text: "Your time remaining appears here. You’ll have 30 minutes for the diagnostic.",
+    text: "Your time remaining appears here. You’ll have 30 minutes for the whole diagnostic, and the clock can’t be paused. If you close the page, you can come back and continue where you left off, but the time keeps running.",
   },
   {
     target: "question",
@@ -17,7 +17,7 @@ const steps = [
   },
   {
     target: "options",
-    title: "Choose one of four options",
+    title: "Choose one answer",
     text: "Select the answer you want to submit. You can change your selection before submitting.",
   },
   {
@@ -38,7 +38,7 @@ const steps = [
   {
     target: "end",
     title: "Finish when you’re ready",
-    text: "End Diagnostic will finish your session. Before ending, use the question map to check for any answers you haven’t submitted.",
+    text: "End Diagnostic will finish your session. Before ending, use the question map to check for any answers you haven’t submitted. If time runs out, the diagnostic ends on its own and only your submitted answers count.",
   },
 ] as const;
 const finalStep = steps.length;
@@ -202,7 +202,7 @@ export function DiagnosticWalkthrough() {
                 <strong>30:00</strong>
               </div>
               <span className="text-[7px] tracking-[1px] text-muted border border-line rounded-[4px] py-1 px-[5px]">
-                PAUSED
+                SAMPLE
               </span>
             </div>
             <div id="tour-end" className={spotlight("end")}>
@@ -275,19 +275,19 @@ export function DiagnosticWalkthrough() {
               <div
                 id="tour-options"
                 className={`grid gap-[11px] bg-surface rounded-[8px] ${spotlight("options")}`}
-                aria-label="Four sample answer options"
+                aria-label="Five sample answer options"
               >
-                {["40", "48", "50", "54"].map((value, i) => (
+                {["40", "45", "48", "50", "54"].map((value, i) => (
                   <button
                     disabled
                     key={value}
-                    className={`flex items-center gap-4 w-full text-left border border-line bg-surface text-foreground py-3 px-4 rounded-[7px] text-[14px]! ${i === 2 ? "[&&]:border-accent [&&]:bg-[color-mix(in_srgb,_var(--accent)_7%,_var(--surface))] [&&]:[&_>_span:first-of-type]:border-accent [&&]:[&_>_span:first-of-type]:text-accent" : ""}`}
+                    className={`flex items-center gap-4 w-full text-left border border-line bg-surface text-foreground py-3 px-4 rounded-[7px] text-[14px]! ${i === 3 ? "[&&]:border-accent [&&]:bg-[color-mix(in_srgb,_var(--accent)_7%,_var(--surface))] [&&]:[&_>_span:first-of-type]:border-accent [&&]:[&_>_span:first-of-type]:text-accent" : ""}`}
                   >
                     <span className="grid place-items-center w-6.5 h-6.5 border border-line rounded-[5px] text-[10px] text-muted">
                       {String.fromCharCode(65 + i)}
                     </span>
                     <span>{value}</span>
-                    {i === 2 && (
+                    {i === 3 && (
                       <span className="w-[13px] h-[13px] border-4 border-accent rounded-full ml-auto" />
                     )}
                   </button>
@@ -430,7 +430,7 @@ export function DiagnosticWalkthrough() {
         <p id="tour-description">
           {active
             ? active.text
-            : "You’ve seen how it works: 15 questions, 30 minutes, and a clearer view of where to focus your prep."}
+            : "You’ve seen how it works: 15 questions in 30 minutes, then a clearer view of where to focus your prep."}
         </p>
         {active ? (
           <>
@@ -464,9 +464,12 @@ export function DiagnosticWalkthrough() {
           </>
         ) : (
           <>
-            <p className="">
-              No signup to begin. An account will be required to view results.
-            </p>
+            <ul className="mt-4 mb-5 pl-[18px] list-disc text-left text-[12px] leading-[1.8] text-muted">
+              <li>15 questions: 8 Quant, then 7 Verbal</li>
+              <li>30 minutes in total</li>
+              <li>The clock can’t be paused. If you leave, you can come back and continue, but the time keeps running.</li>
+              <li>No signup to begin. You’ll need a free account to see your results.</li>
+            </ul>
             <Link
               href="/diagnostic/test"
               className="border border-transparent rounded-[7px] bg-accent text-button-text py-3 px-[17px] inline-flex items-center justify-center gap-[13px] text-[12px]! font-[550]! [&_svg]:w-4 [&_svg]:h-4 [&_svg]:shrink-0 w-full"
