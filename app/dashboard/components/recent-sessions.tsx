@@ -21,7 +21,7 @@ export function RecentSessions({ data }: { data: RecentSession[] }) {
                   <td>{session.correct}/{session.total}</td>
                   <td>{session.focused_on}</td>
                   <td>{session.top_reason ?? "–"}</td>
-                  <td><Link className={BUTTON} href={`/dashboard/review?session=${session.session_id}`} aria-label={`Review ${session.label} on ${formatDate(session.completed_at)}`}>Review</Link></td>
+                  <td><Link className={BUTTON} href={session.mode === "exam" ? `/exam/result?session=${session.session_id}` : `/dashboard/review?session=${session.session_id}`} aria-label={`Review ${session.label} on ${formatDate(session.completed_at)}`}>Review</Link></td>
                 </tr>
               ))}
             </tbody>
