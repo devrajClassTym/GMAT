@@ -23,7 +23,7 @@ import { DiagnosticModal } from "../modal";
 import { AnswerFeedback, type AnswerNote } from "./answer-feedback";
 import { RoundReview, reasonLabel } from "./round-review";
 import { AiMentor } from "./ai-mentor";
-import { useMentorChats } from "./use-mentor-chats";
+import { emptyChat, useMentorChats } from "./use-mentor-chats";
 import type { RoundSummary, Settings } from "./practice-engine";
 
 export const PRACTICE_KEY = "gmat-practice-session";
@@ -110,7 +110,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
     live.current = { items, index, session, finished };
   });
   const heading = useRef<HTMLHeadingElement>(null);
-  const { chats, emptyChat, updateChat, send: sendMentorMessage } = useMentorChats();
+  const mentorChats = useMentorChats(session?.id ?? null);
   const mentorButton = useRef<HTMLButtonElement>(null);
 
   const patch = useCallback((i: number, change: Partial<Item>) => {
@@ -405,7 +405,18 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
     );
 
   const locked = current.status !== "open" && current.status !== "failed";
-  const mentorChat = chats[current.question.question_id] ?? emptyChat;
+  const storedChat = mentorChats.chats[current.question.question_id] ?? emptyChat;
+  // Once answered or timed out the server closes the mentor; show that straight away.
+  const mentorChat = locked
+    ? {
+        ...storedChat,
+        available: false,
+        closedText:
+          current.status === "timeout"
+            ? "Time ran out for this question. The solution is shown after an answer, so move on to the next question."
+            : "You’ve answered this question. Open the solution below the question to see how it works.",
+      }
+    : storedChat;
   const mentor = mentorChat.open;
 
   return (
@@ -507,7 +518,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
                   type="button"
                   aria-expanded={mentor}
                   aria-controls="ai-mentor-panel"
-                  onClick={() => updateChat(current.question.question_id, chat => ({ ...chat, open: !chat.open }))}
+                  onClick={() => mentorChats.toggle(current.question.question_id)}
                 >
                   AI mentor
                 </button>
@@ -545,12 +556,13 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
         question={current.question.stem}
         timed={settings.timing !== "untimed"}
         onClose={() => {
-          updateChat(current.question.question_id, chat => ({ ...chat, open: false }));
+          mentorChats.updateChat(current.question.question_id, chat => ({ ...chat, open: false }));
           mentorButton.current?.focus();
         }}
         chat={mentorChat}
-        onDraftChange={draft => updateChat(current.question.question_id, chat => ({ ...chat, draft }))}
-        onSend={message => sendMentorMessage(current.question.question_id, typeName(current.question.question_type), message)}
+        onDraftChange={draft => mentorChats.updateChat(current.question.question_id, chat => ({ ...chat, draft }))}
+        onSend={message => void mentorChats.send(current.question.question_id, message)}
+        onReport={messageId => void mentorChats.report(current.question.question_id, messageId)}
       />
     </div>
   );
