@@ -96,6 +96,8 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
   const [finished, setFinished] = useState<null | "finished" | "stopped" | "timeout" | "no_more">(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  /** Practice waits while an exam runs (Phase 6): link back to it. */
+  const [examId, setExamId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [endedAt, setEndedAt] = useState<number | null>(null);
@@ -150,6 +152,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
         return [...list, { question, draft: null, status: "open", clientAttemptId: null, timeMs: 0, servedAt }];
       });
     } catch (e) {
+      if (e instanceof ApiError && e.code === "exam_in_progress" && typeof e.data?.session_id === "string") setExamId(e.data.session_id);
       setError(e instanceof Error ? e.message : "Could not load the next question.");
     } finally {
       setLoading(false);
@@ -202,6 +205,7 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
           onReset();
           return;
         }
+        if (e instanceof ApiError && e.code === "exam_in_progress" && typeof e.data?.session_id === "string") setExamId(e.data.session_id);
         setError(e instanceof Error ? e.message : "Could not start practice.");
         setLoading(false);
       }
@@ -397,7 +401,8 @@ export function PracticeRound({ start, onReset }: { start: PracticeStart; onRese
           {error && (
             <div className="flex justify-center gap-3 mt-4">
               <button className={secondaryButton} onClick={onReset}>Back to setup</button>
-              {session && <button className={primaryButton} onClick={() => void loadNext()}>Try again</button>}
+              {examId && <Link className={primaryButton} href={`/exam/take?session=${examId}`}>Go to your exam</Link>}
+              {session && !examId && <button className={primaryButton} onClick={() => void loadNext()}>Try again</button>}
             </div>
           )}
         </main>
