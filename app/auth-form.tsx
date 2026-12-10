@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { AUTH_TOKEN } from "../lib/auth";
+import { api, ApiError } from "../lib/api";
 import { authDestination } from "../lib/auth-redirect";
 import { GoogleSignIn } from "./google-sign-in";
 import { ThemeToggle } from "./theme-toggle";
@@ -14,6 +14,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [emailTaken, setEmailTaken] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -28,34 +29,26 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       return;
     }
     setError("");
+    setEmailTaken(false);
     submitting.current = true;
     setPending(true);
-    let accountCreated = false;
     try {
-      for (const endpoint of register ? ["signup", "login"] : ["login"]) {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/${endpoint}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(endpoint === "signup" ? { name, email, password } : { email, password }),
-        });
-        const result = await response.json();
-        if (!response.ok || result.success === false) {
-          throw new Error(result.message || "Unable to log in. Please try again.");
-        }
-        if (endpoint === "signup") {
-          accountCreated = true;
-        } else {
-          if (typeof result.token !== "string" || !result.token) {
-            throw new Error("Login did not return a token. Please try again.");
-          }
-          localStorage.setItem(AUTH_TOKEN, result.token);
-        }
-      }
-      const next = new URLSearchParams(window.location.search).get("next");
-      window.location.replace(authDestination(next));
+      // The server answers with a secure sign-in cookie; no token is kept in the page.
+      // A diagnostic taken in this browser is claimed by the server at the same time (rule 11).
+      const result = await api<{ diagnostic?: { status?: string } }>(`/auth/${register ? "signup" : "login"}`, {
+        body: register ? { name, email, password } : { email, password },
+      });
+      const destination = authDestination(new URLSearchParams(window.location.search).get("next"));
+      const expired = result?.diagnostic?.status === "expired" && destination.startsWith("/diagnostic/results");
+      window.location.replace(expired ? "/diagnostic/results?expired=1" : destination);
     } catch (error) {
+      if (error instanceof ApiError && error.code === "email_taken") {
+        setEmailTaken(true);
+        setError("An account with this email already exists. Sign in instead; your diagnostic is still saved.");
+        return;
+      }
       const message = error instanceof Error ? error.message : "Unable to log in. Please try again.";
-      setError(accountCreated ? `Account created. Please try logging in. ${message}` : message);
+      setError(message);
     } finally {
       submitting.current = false;
       setPending(false);
@@ -184,6 +177,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <p className="text-danger text-[14px]" role="alert">
               {error}
             </p>
+          )}
+          {emailTaken && (
+            <Link
+              className="inline-block mt-1 text-accent text-[14px] font-semibold"
+              href={`/login?${new URLSearchParams({ next: authDestination(new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("next")) })}`}
+            >
+              Sign in instead
+            </Link>
           )}
         </form>
         <div className="my-6 flex items-center gap-3 text-muted text-[12px] uppercase tracking-[1px]">
