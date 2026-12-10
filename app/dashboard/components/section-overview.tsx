@@ -1,28 +1,48 @@
-import type { DashboardData } from "./types";
+import { SECTION_STATUS, type SectionCard } from "../../../lib/dashboard";
+import { CHIP, EYEBROW, H2 } from "./page-shell";
 
-export function SectionOverview({ data }: { data: DashboardData["sections"] }) {
+/** Sparkline points: each session's share correct, oldest first, on a 140 x 28 box. */
+function points(sessions: SectionCard["sessions"]) {
+  const step = sessions.length > 1 ? 132 / (sessions.length - 1) : 0;
+  return sessions.map((s, i) => `${4 + i * step},${26 - (s.correct / s.answered) * 24}`).join(" ");
+}
+
+export function SectionOverview({ data }: { data: SectionCard[] }) {
   return (
     <section aria-labelledby="sections-title">
-      <p className="text-[11px] font-[750] tracking-[1.5px] text-[#b51b43] mt-0 mb-1">{data.eyebrow}</p>
-      <h2 id="sections-title" className="text-[22px] font-bold leading-[1.25] tracking-[-.35px] m-0 max-[640px]:text-[21px]">{data.title}</h2>
-      <p className="text-[#6c768a] mt-[5px] mb-4 text-sm">{data.description}</p>
+      <p className={EYEBROW}>WHERE YOU STAND</p>
+      <h2 id="sections-title" className={H2}>Your three sections</h2>
+      <p className="text-[#6c768a] mt-[5px] mb-4 text-sm">Accuracy over your last 20 answers in each section. Not a GMAT score prediction.</p>
       <div className="grid grid-cols-3 gap-4 max-[640px]:grid-cols-1 max-[640px]:gap-3">
-        {data.items.map((section) => (
-          <article className="bg-white border border-[#e5eaf3] rounded-[20px] p-[23px] max-[640px]:p-5 min-h-43 max-[640px]:min-h-40" key={section.name}>
-            <div className="flex items-center justify-between gap-2.5 max-[900px]:items-start max-[900px]:flex-col max-[900px]:gap-[7px] max-[640px]:flex-row">
-              <h3 className="text-base font-bold m-0">{section.name}</h3>
-              <span className="inline-block whitespace-nowrap py-[3px] px-2.5 rounded-[20px] text-[11px] font-bold data-[tone=focus]:bg-[#fce7ed] data-[tone=focus]:text-[#b51b43] data-[tone=watch]:bg-[#fff1cc] data-[tone=watch]:text-[#825000] data-[tone=solid]:bg-[#dcf2e7] data-[tone=solid]:text-[#176843] data-[tone=muted]:bg-[#ebeff5] data-[tone=muted]:text-[#4e596c]" data-tone={section.tone}>{section.status}</span>
-            </div>
-            <p className="text-[38px] leading-[1.1] font-[750] tracking-[-1px] mt-2.5 mb-0">{section.correct}/{section.total}</p>
-            <p className="text-[#6c768a] text-[13px] m-0">{section.caption}</p>
-            {section.trend.length > 0 && (
-              <svg className="block w-35 h-7 mt-1.5" viewBox="0 0 140 28" role="img" aria-label={`${section.name} recent accuracy trend`}>
-                <polyline points={section.trend.map((value, index) => `${4 + index * 32},${26 - value * 2.5}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            )}
-            {section.note && <p className="text-[#6c768a] text-[13px] mt-[17px] mb-0">{section.note}</p>}
-          </article>
-        ))}
+        {data.map((section) => {
+          const status = SECTION_STATUS[section.status];
+          return (
+            <article className="bg-white border border-[#e5eaf3] rounded-[20px] p-[23px] max-[640px]:p-5 min-h-43 max-[640px]:min-h-40" key={section.section}>
+              <div className="flex items-center justify-between gap-2.5 max-[900px]:items-start max-[900px]:flex-col max-[900px]:gap-[7px] max-[640px]:flex-row">
+                <h3 className="text-base font-bold m-0">{section.name}</h3>
+                <span className={CHIP} data-tone={status.tone}>{status.label}</span>
+              </div>
+              {section.based_on === 0 ? (
+                <p className="text-[#6c768a] text-[13px] mt-4 mb-0">No answers in this section yet.</p>
+              ) : (
+                <>
+                  <p className="text-[38px] leading-[1.1] font-[750] tracking-[-1px] mt-2.5 mb-0">{section.correct}/{section.based_on}</p>
+                  <p className="text-[#6c768a] text-[13px] m-0">
+                    {section.percent !== null ? `${section.percent}% · last ${section.based_on} answers` : "Percent shows after 10 answers"}
+                  </p>
+                </>
+              )}
+              {section.sessions.length > 1 && (
+                <svg className="block w-35 h-7 mt-1.5" viewBox="0 0 140 28" role="img" aria-label={`${section.name}, last ${section.sessions.length} sessions: ${section.sessions.map((s) => `${s.correct} of ${s.answered}`).join(", ")}`}>
+                  <polyline points={points(section.sessions)} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+              {section.answers_to_percent > 0 && section.based_on > 0 && (
+                <p className="text-[#6c768a] text-[13px] mt-[17px] mb-0">Answer {section.answers_to_percent} more to see your level.</p>
+              )}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

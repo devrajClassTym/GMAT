@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuthUser } from "./auth-session";
+import { signOut } from "../lib/auth";
 
 const links = [
   { href: "/dashboard", label: "Dashboard" },
@@ -12,6 +14,7 @@ const links = [
 
 export function NavLinks() {
   const pathname = usePathname();
+  const user = useAuthUser();
   return (
     <nav
       className="flex items-center gap-1.5 max-[700px]:order-3 max-[700px]:w-full"
@@ -31,6 +34,15 @@ export function NavLinks() {
           {link.label}
         </Link>
       ))}
+      {user && (
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="rounded-lg border border-transparent px-3.5 py-[9px] text-[12px] font-[550] whitespace-nowrap text-muted cursor-pointer hover:border-line hover:bg-surface hover:text-foreground focus-visible:outline-3 focus-visible:outline-focus focus-visible:outline-offset-3"
+        >
+          Sign out
+        </button>
+      )}
     </nav>
   );
 }

@@ -1,4 +1,4 @@
-const WARNING = "Your current exam progress will be lost if you leave. Leave the exam?";
+const WARNING = "Your answers are saved, but the exam clock keeps running while you are away. Leave the exam?";
 const GUARD_KEY = "gmatExamExitGuard";
 
 export function guardExamExit() {
