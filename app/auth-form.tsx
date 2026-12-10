@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { AUTH_TOKEN } from "../lib/auth";
 import { authDestination } from "../lib/auth-redirect";
+import { GoogleSignIn } from "./google-sign-in";
 import { ThemeToggle } from "./theme-toggle";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
@@ -55,6 +56,35 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to log in. Please try again.";
       setError(accountCreated ? `Account created. Please try logging in. ${message}` : message);
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
+  async function submitGoogleCredential(credential: string) {
+    if (submitting.current) return;
+    setError("");
+    submitting.current = true;
+    setPending(true);
+
+    try {
+      // Backend placeholder: implement POST /auth/google and return { token }.
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success === false || typeof result.token !== "string") {
+        throw new Error(result.message || "Unable to sign in with Google. Please try again.");
+      }
+
+      localStorage.setItem(AUTH_TOKEN, result.token);
+      const next = new URLSearchParams(window.location.search).get("next");
+      window.location.replace(authDestination(next));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to sign in with Google.");
     } finally {
       submitting.current = false;
       setPending(false);
@@ -156,6 +186,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             </p>
           )}
         </form>
+        <div className="my-6 flex items-center gap-3 text-muted text-[12px] uppercase tracking-[1px]">
+          <span className="h-px flex-1 bg-line" />
+          <span>or</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+        <GoogleSignIn
+          disabled={pending}
+          onCredential={submitGoogleCredential}
+          onError={setError}
+        />
         <p className="text-muted text-[14px] leading-[1.6] mt-6 [&_a]:text-accent [&_a]:font-semibold">
           {register ? "Already have an account?" : "New to GMATprep?"}{" "}
           <Link

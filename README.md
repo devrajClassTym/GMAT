@@ -8,16 +8,17 @@ switch environments. Replace the production placeholder before using it.
 Restart the dev server after changing `.env`; rebuild production deployments.
 
 Login and signup call `/auth/login` and `/auth/signup` directly from the browser.
-Registration automatically logs in after signup. The login response must include
-`token`. The token is stored in localStorage and sent as a Bearer token to
-`/user/me` to restore the session after a refresh. These requests are visible in
-the browser Network tab. The backend must allow the frontend origin, Content-Type,
-and Authorization headers through CORS.
+Google login calls `/auth/google`. Registration automatically logs in after signup.
+The login response must include `token`. The token is stored in localStorage and
+sent as a Bearer token to `/user/me` to restore the session after a refresh. These
+requests are visible in the browser Network tab. The backend must allow the
+frontend origin, Content-Type, and Authorization headers through CORS.
 
 Protected pages wait for the client session check before displaying their UI.
 The backend must enforce authentication on every protected API endpoint.
-Tokens in localStorage are accessible to JavaScript; they are no longer stored
-in an HttpOnly cookie.
+Tokens in localStorage are accessible to JavaScript. An HttpOnly-cookie migration
+would require the backend to accept cookie-based authentication for all protected
+endpoints.
 
 First, run the development server:
 
