@@ -14,7 +14,8 @@ export type Stimulus = {
   content?: string;
   statements?: (string | { id?: string; text: string })[];
   table?: { columns: string[]; rows: string[][] };
-  chart?: { alt_text: string; image_available: boolean };
+  /** image_id is set when the server holds the chart image (GET /bank/assets/:image_id). */
+  chart?: { alt_text: string; image_available: boolean; image_id?: string };
 };
 
 export type StudentQuestion = {

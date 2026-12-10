@@ -6,7 +6,7 @@
  * response format (single choice, row choice, two-part, dropdowns).
  * It only displays and reports choices; checking answers happens on the server.
  */
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useState, type ReactNode } from "react";
 import {
   choose,
   picked,
@@ -72,17 +72,40 @@ function StimulusBlock({ stimulus }: { stimulus: Stimulus }) {
           ))}
         </ol>
       )}
-      {stimulus.kind === "chart" && stimulus.chart && (
-        <div className="mt-2">
-          {!stimulus.chart.image_available && (
-            <p className="m-0 mb-2 text-[11px] text-muted" role="note">
-              Chart image not available yet. Its description is shown instead.
-            </p>
-          )}
-          <p className="m-0 italic">{stimulus.chart.alt_text}</p>
-        </div>
-      )}
+      {stimulus.kind === "chart" && stimulus.chart && <ChartImage chart={stimulus.chart} />}
     </figure>
+  );
+}
+
+/**
+ * A chart from the bank. The image carries the full description as its alt
+ * text for screen readers; the description is shown as text only when the
+ * image is not held or fails to load, so the question can still be answered.
+ */
+function ChartImage({ chart }: { chart: NonNullable<Stimulus["chart"]> }) {
+  const [failed, setFailed] = useState(false);
+  const src = chart.image_id ? `${process.env.NEXT_PUBLIC_API_URL}/bank/assets/${chart.image_id}` : null;
+  if (src && !failed) {
+    return (
+      <div className="mt-2 rounded-[7px] border border-line bg-white p-2 overflow-x-auto">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a locked-down SVG from our API; next/image adds nothing here */}
+        <img
+          src={src}
+          alt={chart.alt_text}
+          className="block w-full min-w-[480px] h-auto"
+          onError={() => setFailed(true)}
+        />
+        <p className="m-0 mt-1 text-[11px] text-muted sm:hidden">Scroll sideways to see the whole chart.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2">
+      <p className="m-0 mb-2 text-[11px] text-muted" role="note">
+        {failed ? "The chart could not be loaded. Its description is shown instead." : "Chart image not available yet. Its description is shown instead."}
+      </p>
+      <p className="m-0 italic">{chart.alt_text}</p>
+    </div>
   );
 }
 
