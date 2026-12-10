@@ -62,18 +62,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setPending(true);
 
     try {
-      // Backend placeholder: implement POST /auth/google and return { token }.
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/google`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential }),
-      });
-      const result = await response.json();
-      if (!response.ok || result.success === false || typeof result.token !== "string") {
-        throw new Error(result.message || "Unable to sign in with Google. Please try again.");
-      }
-
-      localStorage.setItem(AUTH_TOKEN, result.token);
+      // The server answers with the same secure sign-in cookie as password auth.
+      await api("/auth/google", { body: { credential } });
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.replace(authDestination(next));
     } catch (error) {
