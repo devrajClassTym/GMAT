@@ -1,8 +1,16 @@
-/**
- * The one way the browser talks to the backend. The sign-in and diagnostic
- * cookies are HttpOnly, so they travel with `credentials: "include"` and page
- * scripts never see them.
- */
+/** The localStorage key used for the application token returned by auth APIs. */
+export const AUTH_TOKEN_STORAGE_KEY = "gmat-practice-auth-token";
+
+function getAuthToken() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** The one way the browser talks to the backend. */
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -23,10 +31,13 @@ export const isNetworkError = (error: unknown) =>
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   let response: Response;
   try {
+    const token = getAuthToken();
+    const headers: HeadersInit = {};
+    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    if (token) headers.Authorization = `Bearer ${token}`;
     response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
       method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-      credentials: "include",
-      headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: Object.keys(headers).length ? headers : undefined,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {

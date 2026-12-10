@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, AUTH_TOKEN_STORAGE_KEY } from "../lib/api";
 import { authDestination } from "../lib/auth-redirect";
 import { GoogleSignIn } from "./google-sign-in";
 import { ThemeToggle } from "./theme-toggle";
@@ -33,11 +33,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     submitting.current = true;
     setPending(true);
     try {
-      // The server answers with a secure sign-in cookie; no token is kept in the page.
+      // Auth endpoints return the application token in the response body.
       // A diagnostic taken in this browser is claimed by the server at the same time (rule 11).
-      const result = await api<{ diagnostic?: { status?: string } }>(`/auth/${register ? "signup" : "login"}`, {
+      const result = await api<{ token?: unknown; diagnostic?: { status?: string } }>(`/auth/${register ? "signup" : "login"}`, {
         body: register ? { name, email, password } : { email, password },
       });
+      if (typeof result?.token !== "string" || !result.token) {
+        throw new Error("The server returned an invalid sign-in token.");
+      }
+      localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, result.token);
       const destination = authDestination(new URLSearchParams(window.location.search).get("next"));
       const expired = result?.diagnostic?.status === "expired" && destination.startsWith("/diagnostic/results");
       window.location.replace(expired ? "/diagnostic/results?expired=1" : destination);
@@ -62,8 +66,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setPending(true);
 
     try {
-      // The server answers with the same secure sign-in cookie as password auth.
-      await api("/auth/google", { body: { credential } });
+      const result = await api<{ token?: unknown }>("/auth/google", { body: { credential } });
+      if (typeof result?.token !== "string" || !result.token) {
+        throw new Error("The server returned an invalid sign-in token.");
+      }
+      localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, result.token);
       const next = new URLSearchParams(window.location.search).get("next");
       window.location.replace(authDestination(next));
     } catch (error) {

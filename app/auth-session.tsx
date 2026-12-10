@@ -23,7 +23,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       try {
         let user: AuthUser | null = null;
         try {
-          // The sign-in cookie is sent automatically; 401 simply means signed out.
+          // api() attaches the application token stored after sign-in.
           const profile = await api<{ id?: unknown; name?: unknown }>("/user/me");
           if (!profile || (typeof profile.id !== "string" && typeof profile.id !== "number") || typeof profile.name !== "string") {
             throw new Error("The server returned an invalid user profile.");
